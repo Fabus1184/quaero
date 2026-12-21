@@ -749,7 +749,7 @@ function frostTick() {
   if (frostStale) {
     frostLog = log.cloneNode(true);
     frostLog.style.cssText = "height: 100%; scroll-behavior: auto";
-    frostRoot.replaceChildren(document.querySelector("style").cloneNode(true), frostLog);
+    frostRoot.replaceChildren(...[...document.querySelectorAll("style")].map(e => e.cloneNode(true)), frostLog);
     frostStale = false; frostKey = "";
   }
   const lr = log.getBoundingClientRect();
