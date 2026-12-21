@@ -15,6 +15,16 @@ A hotkey popup for the Linux desktop: press a shortcut, ask, get a fast answer.
 Use Claude through your **Claude subscription** or the **Claude API**, or any of
 the hundreds of models on **OpenRouter**, all from one picker.
 
+**Install it with your coding agent** (Claude Code, Codex, …): paste this.
+
+```text
+Install quaero on this Linux machine: https://github.com/Fabus1184/quaero
+Read its AGENTS.md and follow the "Installing it for a user" section: install the
+system packages for my distro, install quaero with pipx, set up a keyboard shortcut
+for my desktop, and tell me which model providers I can use and how to connect them.
+Ask me before using sudo, before picking the shortcut and before entering any API key.
+```
+
 <img src="docs/montage-question.png" alt="quaero open over a terminal, answering a question about the latest Linux kernel after searching the web">
 <img src="docs/montage-python.png" alt="quaero answering with a double pendulum simulation it ran and plotted in sandboxed Python">
 
@@ -244,6 +254,8 @@ are a fallback when the file has no key.
 app is for: you ask, and it goes looking.
 
 ## 🛠️ Development
+
+The architecture and conventions are in [AGENTS.md](AGENTS.md).
 
 ```sh
 python3 -m venv --system-site-packages .venv
