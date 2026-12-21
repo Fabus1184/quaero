@@ -26,6 +26,9 @@ jobs:
 
       - name: Install GTK, libadwaita and WebKitGTK
         run: |
+          # The runner's preinstalled Microsoft package source sometimes answers 403, which fails
+          # the whole update; nothing here comes from it.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             python3-venv python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0 \
