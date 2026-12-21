@@ -228,15 +228,17 @@ kbd {
 #model[data-prov="or"], #menu[data-prov="or"] { --accent: var(--or); }
 /* every floating surface is the same frosted glass */
 /* Floating panels are as see-through as the window (config "opacity"). WebKit can't blur
-   behind them on a transparent page, so while one is open the chat under it is blurred
-   instead (.panel-open); the desktop behind is blurred by the compositor. */
+   behind them on a transparent page, so a blurred copy of the chat (#frost) fills the shape
+   of each open panel, with a matching hole in the chat; the compositor blurs the desktop. */
 #menu, #tools-menu, #keypop {
   background: var(--glass); border: 1px solid var(--glass-edge);
   box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.18), var(--glass-shine);
 }
 #tip { background: var(--user); border: 1px solid var(--glass-edge); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+#frost { position: fixed; z-index: 5; pointer-events: none; filter: blur(7px); }
+#frost[hidden] { display: none; }
 #log { transition: filter .15s; }
-.translucent.panel-open #log { filter: blur(6px); }
+.translucent.viewer-open #log { filter: blur(6px); }
 #menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 560px;
   max-height: calc(100vh - 84px); display: flex; flex-direction: column;
@@ -719,10 +721,62 @@ function webOptions(w) {
   }
   return box;
 }
-// A floating panel is open: the chat under it gets blurred (see .panel-open).
+// Panels over a see-through window: the image viewer blurs the whole chat (.viewer-open); the
+// picker and the Tools menu get #frost, a blurred copy of the chat cut to their shape.
 function syncPanels() {
-  document.documentElement.classList.toggle("panel-open",
-    menu.classList.contains("open") || toolsMenu.classList.contains("open") || viewer.classList.contains("shown"));
+  const root = document.documentElement.classList;
+  root.toggle("viewer-open", viewer.classList.contains("shown"));
+  setFrost(root.contains("translucent") && (menu.classList.contains("open") || toolsMenu.classList.contains("open")));
+}
+// The copy lives in a shadow root, so document queries (.turn, ids) never see it; it takes the
+// page's styles and inherits the theme's variables.
+const frost = Object.assign(document.createElement("div"), {id: "frost", hidden: true});
+frost.setAttribute("aria-hidden", "true");
+const frostRoot = frost.attachShadow({mode: "open"});
+let frostOn = false, frostOff = 0, frostKey = "", frostStale = true, frostLog = null;
+new MutationObserver(() => { frostStale = true; }).observe(log, {childList: true, subtree: true, characterData: true});
+function roundRect(x, y, w, h, r) {
+  return `M${x + r} ${y}H${x + w - r}A${r} ${r} 0 0 1 ${x + w} ${y + r}V${y + h - r}` +
+    `A${r} ${r} 0 0 1 ${x + w - r} ${y + h}H${x + r}A${r} ${r} 0 0 1 ${x} ${y + h - r}V${y + r}` +
+    `A${r} ${r} 0 0 1 ${x + r} ${y}Z`;
+}
+// Every frame while on: follow the panels' size and place, the chat's scroll and new text.
+function frostTick() {
+  if (!frostOn) return;
+  if (frostStale) {
+    frostLog = log.cloneNode(true);
+    frostLog.style.cssText = "height: 100%; scroll-behavior: auto";
+    frostRoot.replaceChildren(document.querySelector("style").cloneNode(true), frostLog);
+    frostStale = false; frostKey = "";
+  }
+  const lr = log.getBoundingClientRect();
+  const shown = p => p.classList.contains("open") || parseFloat(getComputedStyle(p).opacity) > 0.01;  // or fading out
+  const holes = [menu, toolsMenu].filter(shown).map(p => {
+    const r = p.getBoundingClientRect();
+    return roundRect(r.left - lr.left, r.top - lr.top, r.width, r.height, parseFloat(getComputedStyle(p).borderRadius) || 0);
+  }).join("");
+  const key = [holes, lr.left, lr.top, lr.width, lr.height, log.scrollTop].join();
+  if (key !== frostKey) {
+    frostKey = key;
+    Object.assign(frost.style, {left: `${lr.left}px`, top: `${lr.top}px`, width: `${lr.width}px`, height: `${lr.height}px`,
+                                clipPath: holes ? `path("${holes}")` : "inset(50%)"});
+    frostLog.scrollTop = log.scrollTop;
+    log.style.clipPath = holes ? `path(evenodd, "M0 0H${lr.width}V${lr.height}H0Z${holes}")` : "";
+  }
+  requestAnimationFrame(frostTick);
+}
+function setFrost(on) {
+  clearTimeout(frostOff);
+  if (on) {
+    if (frostOn) { frostKey = ""; return; }
+    if (!frost.isConnected) document.body.append(frost);
+    frostOn = true; frost.hidden = false; frostStale = true;
+    requestAnimationFrame(frostTick);
+  } else if (frostOn) {
+    frostOff = setTimeout(() => {  // after the panel has faded out
+      frostOn = false; frost.hidden = true; frostRoot.replaceChildren(); frostLog = null; log.style.clipPath = "";
+    }, 140);
+  }
 }
 function setToolsOpen(open) {
   toolsMenu.classList.toggle("open", open);
