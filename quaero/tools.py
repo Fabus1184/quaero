@@ -72,9 +72,10 @@ class Python(Tool):
         "files for the rest of this conversation. To give the user a file, save it there and "
         "list it in `show`: images (.png, .jpg, .gif, .webp, .svg) appear in the chat, other "
         "files as a link to them. Don't also embed them in your answer with Markdown image "
-        "syntax; they're shown already. Save images edge to edge: no margin, padding, border "
-        "or background frame around the content (matplotlib: bbox_inches='tight', "
-        "pad_inches=0). Print what you want to see yourself. Use it for computation, "
+        "syntax; they're shown already. Keep normal margins around a figure, but no border, "
+        "frame or background in a different color around it (matplotlib: "
+        "bbox_inches='tight' with the default padding, figure and axes the same color). "
+        "Print what you want to see yourself. Use it for computation, "
         "data processing, charts, generating files or checking code, not for anything that "
         "needs the internet or the user's files."
     )
