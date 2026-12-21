@@ -70,3 +70,31 @@ def test_default_effort():
     assert compact(MODEL)["default_effort"] == "medium"  # Opus 5.5
     assert compact({**MODEL, "id": "claude-sonnet-5-5"})["default_effort"] == "high"
     assert compact({**MODEL, "id": "claude-fable-5-2"})["default_effort"] is None  # not documented
+
+
+def test_prices_from_openrouter_catalog(monkeypatch):
+    """OpenRouter lists Anthropic's prices, cache rates and long-prompt tiers; costs use them."""
+    from quaero import anthropic_api, openrouter
+
+    cat = openrouter.Catalog.__new__(openrouter.Catalog)
+    cat._set({"fast_order": [], "data": [
+        {"id": "anthropic/claude-fable-5.2", "pricing": {
+            "prompt": "0.000008", "completion": "0.00004", "input_cache_read": "0.0000002",
+            "input_cache_write": "0.00001", "input_cache_write_1h": "0.000016"}},
+        {"id": "anthropic/claude-haiku-5.5", "pricing": {
+            "prompt": "0.0000001", "completion": "0.0000005",
+            "overrides": [{"min_prompt_tokens": 100000, "prompt": "0.0000005", "completion": "0.0000025"}]}},
+        {"id": "anthropic/claude-fable-5.2:batch",
+         "pricing": {"prompt": "0.000004", "completion": "0.00002"}},
+    ]})
+    assert set(cat.anthropic_prices) == {"claude-fable-5-2", "claude-haiku-5-5"}
+    monkeypatch.setattr(anthropic_api, "LIVE_PRICES", cat.anthropic_prices)
+
+    assert anthropic_api.price_of("claude-fable-5-2") == (8, 40)
+    usage = {"input_tokens": 1000, "output_tokens": 1000, "cache_read_input_tokens": 1_000_000}
+    assert abs(anthropic_api.cost("claude-fable-5-2", usage) - (0.008 + 0.04 + 0.2)) < 1e-9
+    # past 100k prompt tokens Haiku 5.5 costs 5×
+    long_prompt = {"input_tokens": 200_000, "output_tokens": 0}
+    assert abs(anthropic_api.cost("claude-haiku-5-5", long_prompt) - 0.1) < 1e-9
+    # not in OpenRouter's list: the built-in table with the usual cache multipliers
+    assert abs(anthropic_api.cost("claude-opus-5", {"cache_read_input_tokens": 1_000_000}) - 0.5) < 1e-9

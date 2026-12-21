@@ -61,6 +61,15 @@ def _clip(text, limit):
     return text[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
+def _rates(p):
+    """USD per 1M tokens from an OpenRouter pricing entry, or None without input/output prices."""
+    r = {k: _per_million(p.get(f)) for k, f in (("in", "prompt"), ("out", "completion"),
+         ("cache_read", "input_cache_read"), ("cache_write", "input_cache_write"),
+         ("cache_write_1h", "input_cache_write_1h"))}
+    return {k: v for k, v in r.items() if v is not None} if r["in"] is not None and r["out"] is not None \
+        else None
+
+
 def _compact(m):
     """The fields the model picker needs."""
     p = m.get("pricing") or {}
@@ -143,6 +152,7 @@ class Catalog:
         self.on_update = on_update
         self.models = []
         self.by_id = {}
+        self.anthropic_prices = {}
         self._slots = threading.Semaphore(6)
         try:
             self.stats = json.loads(self.stats_path.read_text())  # id -> {"tps", "lat", "t"}
@@ -166,6 +176,20 @@ class Catalog:
                 c["fast"] = fast.get(c["id"], len(fast))
                 self.models.append(c)
         self.by_id = {m["id"]: m for m in self.models}
+        # Anthropic's own prices: "anthropic/claude-opus-5.6" → "claude-opus-5-6" (no ":batch" etc.)
+        self.anthropic_prices = {}
+        for m in cached["data"]:
+            mid = m.get("id", "")
+            rates = _rates(m.get("pricing") or {})
+            if mid.startswith("anthropic/") and ":" not in mid and rates:
+                rates["over"] = [{**_rates(o), "min": o["min_prompt_tokens"]}
+                                 for o in (m.get("pricing") or {}).get("overrides") or []
+                                 if o.get("min_prompt_tokens") and _rates(o)]
+                self.anthropic_prices[mid.removeprefix("anthropic/").replace(".", "-")] = rates
+
+    def refresh(self):
+        """Fetch the catalog now, whatever its age."""
+        _background(self._refresh)
 
     def _refresh(self):
         try:

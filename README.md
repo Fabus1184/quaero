@@ -43,7 +43,9 @@ Install https://github.com/Fabus1184/quaero on this machine by following its AGE
 - 🛠️ **Tools** — web search, an exact calculator (qalc) and sandboxed Python,
   shown inline as the model uses them.
 - 📝 **Markdown answers** with highlighted, copyable code blocks and tables.
-- 💸 **Costs in view** — every answer shows how long it took and what it cost.
+- 💸 **Costs in view** — every answer shows how long it took and what it cost. OpenRouter
+  reports the exact cost; Anthropic's API reports only tokens, so quaero works it out from
+  Anthropic's prices as OpenRouter lists them and marks it ≈.
 - 📋 **Paste anything** — short plain text lands in the prompt; images, files,
   long text and formatted text become attachments.
 - 🪶 **Nothing in the background** — it starts on the hotkey and exits when

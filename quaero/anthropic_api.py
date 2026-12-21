@@ -120,6 +120,11 @@ class Catalog:
         if changed or not fresh or not self.models:
             _background(self._refresh, key)
 
+    def refresh(self):
+        """Fetch the model list now, whatever its age."""
+        if self.key:
+            _background(self._refresh, self.key)
+
     def _refresh(self, key):
         try:
             # mode="json" turns created_at into a string, so the list can be cached.
@@ -235,20 +240,48 @@ def answered_by_other(requested, msg):
     return model or "another model"
 
 
+# Anthropic's prices as OpenRouter lists them (the API itself reports none), USD per 1M tokens:
+# {"in", "out", "cache_read", "cache_write", "cache_write_1h", "over": [{"min": prompt tokens, …}]}.
+# Set by the app from OpenRouter's public catalog, so new models get a price without an update.
+LIVE_PRICES = {}
+
+
+def _rates(model_id):
+    """Per-1M-token rates for a model; dated snapshots ("…-4-5-20251001") use their alias."""
+    alias = re.sub(r"-\d{8}$", "", model_id)
+    if alias in LIVE_PRICES:
+        return LIVE_PRICES[alias]
+    if alias in PRICES:  # the built-in table: Anthropic's usual cache multipliers
+        inp, out = PRICES[alias]
+        return {"in": inp, "out": out, "cache_read": 0.1 * inp, "cache_write": 1.25 * inp,
+                "cache_write_1h": 2 * inp}
+    return None
+
+
 def price_of(model_id):
-    """(input, output) USD per 1M tokens; dated snapshots ("…-4-5-20251001") use their alias."""
-    return PRICES.get(re.sub(r"-\d{8}$", "", model_id))
+    """(input, output) USD per 1M tokens, or None if unknown."""
+    r = _rates(model_id)
+    return (r["in"], r["out"]) if r else None
 
 
 def cost(model_id, usage):
     """Estimated USD for a response's usage, or None if the price is unknown."""
-    price = price_of(model_id)
-    if not price or not usage:
+    r = _rates(model_id)
+    if not r or not usage:
         return None
-    inp = (usage.get("input_tokens") or 0) + 1.25 * (usage.get("cache_creation_input_tokens") or 0) \
-        + 0.1 * (usage.get("cache_read_input_tokens") or 0)
+    fresh, read = usage.get("input_tokens") or 0, usage.get("cache_read_input_tokens") or 0
+    written = usage.get("cache_creation_input_tokens") or 0
+    split = usage.get("cache_creation") or {}
+    hour = split.get("ephemeral_1h_input_tokens") or 0
+    for o in sorted(r.get("over") or [], key=lambda o: o["min"]):  # long prompts cost more on some models
+        if fresh + read + written > o["min"]:
+            r = {**r, **o}
+    usd = (fresh * r["in"] + (usage.get("output_tokens") or 0) * r["out"]
+           + read * r.get("cache_read", 0.1 * r["in"])
+           + (written - hour) * r.get("cache_write", 1.25 * r["in"])
+           + hour * r.get("cache_write_1h", 2 * r["in"])) / 1e6
     searches = (usage.get("server_tool_use") or {}).get("web_search_requests") or 0
-    return (inp * price[0] + (usage.get("output_tokens") or 0) * price[1]) / 1e6 + searches * SEARCH_PRICE
+    return usd + searches * SEARCH_PRICE
 
 
 def _error_text(e):

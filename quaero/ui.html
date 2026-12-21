@@ -335,6 +335,9 @@ kbd {
 }
 .keybtn:hover, .keybtn.on { color: var(--fg); background: var(--faint); }
 .keybtn svg { width: 15px; height: 15px; }
+.keybtn + .keybtn { margin-left: 2px; }
+.keybtn.spin svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 /* a search that found nothing here but something in another tab */
 #menu li.more {
   display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px;
@@ -786,11 +789,13 @@ function setToolsOpen(open) {
 }
 
 function setCatalog(models) {
+  refreshDone();
   catalog = models; byId = Object.fromEntries(models.map(m => [m.id, m]));
   updatePill();
   renderMenu();
 }
 function setApiCatalog(models) {
+  refreshDone();
   apiModels = models; apiById = Object.fromEntries(models.map(m => [m.id, m]));
   updatePill();
   renderMenu();
@@ -920,6 +925,10 @@ function apiResults(words) {
 const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
   'stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' +
   'M10 11v6M14 11v6"/></svg>';
+const REFRESH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
+let refreshing = 0;  // timer while a refresh is under way
+function refreshDone() { if (refreshing) { clearTimeout(refreshing); refreshing = 0; renderTabs(); } }
 const KEY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
   'stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 ' +
   '1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/>' +
@@ -1000,6 +1009,14 @@ function renderTabs() {
     b.title = text;
     box.append(b);
   }
+  // Fetch every provider's models (and prices) again; spins until a list comes back.
+  const r = document.createElement("button");
+  r.className = "keybtn" + (refreshing ? " spin" : "");
+  r.dataset.refresh = "";
+  r.setAttribute("aria-label", "Refresh models");
+  r.dataset.hint = "Refresh models";
+  r.innerHTML = REFRESH_ICON;
+  box.append(r);
   // The API key of the provider in view: one button that opens and closes the key field.
   if (tab !== "sub") {
     const k = document.createElement("button");
@@ -1208,6 +1225,11 @@ menu.addEventListener("click", e => {
   if (editingKey && !e.target.closest("#keypop, [data-edit-key]")) { editingKey = ""; renderKeyPop(); }
   const t = e.target.closest("[data-tab]");
   if (t) { e.stopPropagation(); setTab(t.dataset.tab); return; }
+  if (e.target.closest("[data-refresh]")) {
+    e.stopPropagation();
+    if (!refreshing) { post({type: "refresh-models"}); refreshing = setTimeout(refreshDone, 8000); renderTabs(); }
+    return;
+  }
   if (e.target.closest("[data-edit-key]")) {
     e.stopPropagation(); editingKey = editingKey === tab ? "" : tab; renderMenu();
     ($("#keypop:not([hidden]) input") || orQ).focus(); return;
@@ -1298,7 +1320,8 @@ function renderMeta(t) {
   const parts = [];
   const time = m.time ?? (t._t0 ? (performance.now() - t._t0) / 1000 : null);
   if (time != null) parts.push(secs(time));
-  if (m.cost != null) parts.push(usd(m.cost) + (m.live ? " so far" : ""));
+  const approx = m.estimate ? "≈ " : "";  // worked out from list prices, not reported by the provider
+  if (m.cost != null) parts.push(approx + usd(m.cost) + (m.live ? " so far" : ""));
   el.textContent = parts.join(" · ");
   if (m.fallback) {
     // The picked model declined; Anthropic's refusal fallback answered with another one.
@@ -1311,7 +1334,7 @@ function renderMeta(t) {
   if (m.ttft != null) details.push(`Time to first token: ${secs(m.ttft)}`);
   if (m.tps) details.push(`Speed: ${m.tps} tokens/s`);
   if (m.tokens) details.push(`Tokens: ${m.tokens[0].toLocaleString()} in, ${m.tokens[1].toLocaleString()} out`);
-  if (m.cost != null && m.cost > 0) details.push(`Cost: $${+m.cost.toPrecision(3)}`);
+  if (m.cost != null && m.cost > 0) details.push(`Cost: ${approx}$${+m.cost.toPrecision(3)}`);
   if (m.fallback) details.push("The selected model declined, so the Anthropic API answered with another " +
     "model; both are billed for what they generated.");
   if (details.length && m.live === false) {

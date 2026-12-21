@@ -82,6 +82,7 @@ class Quaero(Adw.Application):
         self.used_tools = False
         self.turn_cost = 0
         self.turn_priced = False
+        self.turn_estimate = False  # the cost was worked out here from list prices, not reported
         self.turn_fallback = None  # model that answered after a refusal fallback
         self.turn_tokens = [0, 0]  # input, output, summed over tool rounds
         self.render_source = 0
@@ -256,10 +257,14 @@ class Quaero(Adw.Application):
             self.call("setCatalog", self.catalog.models)
             self.call("setStats", self.catalog.known_stats())
         if self.api_catalog:
+            if self.catalog:
+                anthropic_api.LIVE_PRICES = self.catalog.anthropic_prices
             # The API serves the same models; borrow Claude Code's short descriptions.
             descs = {m["resolved"]: m["desc"] for m in self.sub_models if m.get("desc")}
-            self.call("setApiCatalog",
-                      [{**m, "desc": descs.get(m["id"], "")} for m in self.api_catalog.models])
+            def priced(m):
+                inp, out = anthropic_api.price_of(m["id"]) or (None, None)
+                return {**m, "desc": descs.get(m["id"], ""), "in": inp, "out": out}
+            self.call("setApiCatalog", [priced(m) for m in self.api_catalog.models])
         self.push_status()  # tool support of the current model may be known now
 
     # ---- providers and their keys: config.toml, or an environment variable as fallback
@@ -344,6 +349,8 @@ class Quaero(Adw.Application):
             self.set_provider_key(msg.get("provider", ""), msg.get("key", ""))
         elif kind == "set-effort":
             self.set_effort(msg.get("model", ""), msg.get("effort", ""))
+        elif kind == "refresh-models":
+            self.refresh_models()
         elif kind == "stats" and self.catalog:
             self.catalog.fetch_stats(msg.get("ids", [])[:40], lambda st: self.call("setStats", st))
 
@@ -516,6 +523,15 @@ class Quaero(Adw.Application):
         save_state(self.state)
         self.refresh_session()
         self.push_status()
+
+    def refresh_models(self):
+        """The picker's refresh button: fetch every provider's model list again."""
+        if self.catalog:
+            self.catalog.refresh()
+        if self.api_catalog:
+            self.api_catalog.refresh()
+        if not self.busy:
+            self.new_session()  # a fresh claude process reports the subscription's models again
 
     def refresh_session(self):
         """Restart the warm claude process if its launch flags no longer match.
@@ -824,7 +840,7 @@ class Quaero(Adw.Application):
             self.count_tokens(usage)
             if price is not None:
                 self.turn_cost += price
-                self.turn_priced = True
+                self.turn_priced = self.turn_estimate = True
             self.push_live_meta()
             if err or not msg:
                 return self.finish_turn(error=err, usage=usage)
@@ -1092,6 +1108,7 @@ class Quaero(Adw.Application):
             meta["ttft"] = round(self.t_first - self.t_send, 2)
         if self.turn_priced:
             meta["cost"] = self.turn_cost
+            meta["estimate"] = self.turn_estimate
         if len(meta) > 1:
             self.call("setMeta", self.answer_id, meta)
 
@@ -1112,6 +1129,7 @@ class Quaero(Adw.Application):
         meta = self.record_speed(usage) if not (error or interrupted or self.used_tools) else {}
         if self.turn_priced:
             meta["cost"] = self.turn_cost
+            meta["estimate"] = self.turn_estimate
         if self.t_first and "ttft" not in meta:  # tools or an error: speed is meaningless, latency isn't
             meta["ttft"] = round(self.t_first - self.t_send, 2)
         if self.turn_fallback:
