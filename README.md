@@ -15,16 +15,18 @@ A hotkey popup for the Linux desktop: press a shortcut, ask, get a fast answer.
 Use Claude through your **Claude subscription** or the **Claude API**, or any of
 the hundreds of models on **OpenRouter**, all from one picker.
 
-**Install it with your coding agent** (Claude Code, Codex, …): paste this.
-
-```text
-Install https://github.com/Fabus1184/quaero on this machine by following its AGENTS.md.
-```
-
 <img src="docs/montage-question.png" alt="quaero open over a terminal, answering a question about the latest Linux kernel after searching the web">
 <img src="docs/montage-python.png" alt="quaero answering with a double pendulum simulation it ran and plotted in sandboxed Python">
 
 </div>
+
+## 🤖 Install with an AI agent
+
+Paste this into your coding agent (Claude Code, Codex, …):
+
+```text
+Install https://github.com/Fabus1184/quaero on this machine by following its AGENTS.md.
+```
 
 ## ✨ Features
 
