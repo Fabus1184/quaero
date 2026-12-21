@@ -194,6 +194,9 @@ and quaero keeps it readable only by you; if you add keys by hand, run
 `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` and `EXA_API_KEY`
 are a fallback when the file has no key.
 
+For a see-through window like a translucent terminal, set `opacity` below 1 (e.g.
+`opacity = 0.6`). On GNOME 51+ and KDE the desktop behind it is blurred.
+
 ## 🔍 How it works
 
 - **Claude subscription**: quaero runs Claude Code as `claude -p` in stream-json
