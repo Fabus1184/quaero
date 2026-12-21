@@ -50,7 +50,7 @@ html, body {
 }
 /* translucent = true: the window itself is glass; the desktop behind shows through */
 .translucent, .translucent body { background: transparent; }
-.translucent #app { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+.translucent #app { background: color-mix(in srgb, var(--bg) var(--window-alpha, 100%), transparent); }
 html, body {
   font: 15px/1.6 "Inter", "Cantarell", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -574,8 +574,10 @@ log.addEventListener("scroll", () => {
 function scrollDown(force) { if (force || stick) { log.style.scrollBehavior = "auto"; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = ""; } }
 
 function focusInput() { q.focus(); q.select(); }
-function setTheme(dark, translucent) {
-  document.documentElement.className = (dark ? "dark" : "light") + (translucent ? " translucent" : "");
+// opacity < 1: the window is see-through by that much (config "opacity"), like a terminal's
+function setTheme(dark, opacity = 1) {
+  document.documentElement.className = (dark ? "dark" : "light") + (opacity < 1 ? " translucent" : "");
+  document.documentElement.style.setProperty("--window-alpha", Math.round(opacity * 100) + "%");
 }
 // State pushed from Python (setStatus / setCatalog / setApiCatalog / setStats).
 let subModels = [], catalog = [], byId = {}, apiModels = [], apiById = {}, recent = [], speed = {}, stats = {};

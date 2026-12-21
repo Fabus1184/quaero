@@ -158,7 +158,10 @@ class Quaero(Adw.Application):
         self.win.add_css_class("quaero")
 
         css = Gtk.CssProvider()
-        see_through = "window.quaero { background: transparent; }" if self.cfg["translucent"] else ""
+        # See-through: GTK asks the compositor to blur what's behind the window (the
+        # ext-background-effect Wayland protocol; GNOME 51+, KDE), following its rounded corners.
+        see_through = ("window.quaero { background: transparent; backdrop-filter: blur(24px); }"
+                       if self.see_through() else "")
         css.load_from_string("window.quaero { border-radius: 16px; }" + see_through)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -220,7 +223,17 @@ class Quaero(Adw.Application):
         self.js(f"{fn}({', '.join(json.dumps(a) for a in args)})")
 
     def push_theme(self):
-        self.call("setTheme", Adw.StyleManager.get_default().get_dark(), bool(self.cfg["translucent"]))
+        self.call("setTheme", Adw.StyleManager.get_default().get_dark(),
+                  self.opacity() if self.see_through() else 1)
+
+    def opacity(self):
+        try:
+            return min(1.0, max(0.3, float(self.cfg["opacity"])))
+        except (TypeError, ValueError):
+            return 1.0
+
+    def see_through(self):
+        return self.opacity() < 1
 
     def push_status(self):
         self.call("setStatus", self.model, self.busy, {
