@@ -19,10 +19,9 @@
   --api: #8ab4f8;
   --or: #b392f0;
   /* glass: floating panels are translucent and blur what's behind them */
-  --glass: rgba(34, 34, 40, .62);
+  --glass: color-mix(in srgb, var(--bg) var(--window-alpha, 100%), transparent);
   --glass-edge: rgba(255, 255, 255, .11);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07);
-  --glass-blur: blur(22px) saturate(170%);
 }
 .light {
   --bg: #fafafb;
@@ -39,7 +38,7 @@
   --ok: #1a7f37;
   --api: #1a5fb4;
   --or: #7d3ec0;
-  --glass: rgba(252, 252, 254, .68);
+  --glass: color-mix(in srgb, var(--bg) var(--window-alpha, 100%), transparent);
   --glass-edge: rgba(0, 0, 0, .08);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .7);
 }
@@ -224,11 +223,16 @@ kbd {
 #model[data-prov="api"], #menu[data-prov="api"] { --accent: var(--api); }
 #model[data-prov="or"], #menu[data-prov="or"] { --accent: var(--or); }
 /* every floating surface is the same frosted glass */
-#menu, #tools-menu, #keypop, #tip {
+/* Floating panels are as see-through as the window (config "opacity"). WebKit can't blur
+   behind them on a transparent page, so while one is open the chat under it is blurred
+   instead (.panel-open); the desktop behind is blurred by the compositor. */
+#menu, #tools-menu, #keypop {
   background: var(--glass); border: 1px solid var(--glass-edge);
-  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
   box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.18), var(--glass-shine);
 }
+#tip { background: var(--user); border: 1px solid var(--glass-edge); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+#log { transition: filter .15s; }
+.translucent.panel-open #log { filter: blur(6px); }
 #menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 560px;
   max-height: calc(100vh - 84px); display: flex; flex-direction: column;
@@ -402,10 +406,7 @@ kbd {
   background: transparent; transition: background .18s;
 }
 #viewer.open { display: block; }
-#viewer.shown {
-  background: color-mix(in srgb, var(--bg) 55%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
-}
+#viewer.shown { background: color-mix(in srgb, var(--bg) 60%, transparent); }
 #viewer img {
   position: absolute; max-width: none; background: #fff; user-select: none; cursor: zoom-in;
   transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease;
@@ -576,7 +577,8 @@ function scrollDown(force) { if (force || stick) { log.style.scrollBehavior = "a
 function focusInput() { q.focus(); q.select(); }
 // opacity < 1: the window is see-through by that much (config "opacity"), like a terminal's
 function setTheme(dark, opacity = 1) {
-  document.documentElement.className = (dark ? "dark" : "light") + (opacity < 1 ? " translucent" : "");
+  const root = document.documentElement.classList;
+  root.toggle("dark", dark); root.toggle("light", !dark); root.toggle("translucent", opacity < 1);
   document.documentElement.style.setProperty("--window-alpha", Math.round(opacity * 100) + "%");
 }
 // State pushed from Python (setStatus / setCatalog / setApiCatalog / setStats).
@@ -713,8 +715,14 @@ function webOptions(w) {
   }
   return box;
 }
+// A floating panel is open: the chat under it gets blurred (see .panel-open).
+function syncPanels() {
+  document.documentElement.classList.toggle("panel-open",
+    menu.classList.contains("open") || toolsMenu.classList.contains("open") || viewer.classList.contains("shown"));
+}
 function setToolsOpen(open) {
   toolsMenu.classList.toggle("open", open);
+  syncPanels();
   toolsBtn.setAttribute("aria-expanded", open);
   if (!open) q.focus();
 }
@@ -1098,13 +1106,13 @@ function setActive(i, scroll = true) {
   if (scroll) opts[active].scrollIntoView({block: "nearest"});
 }
 function openMenu() {
-  menu.classList.add("open"); pill.setAttribute("aria-expanded", "true");
+  menu.classList.add("open"); pill.setAttribute("aria-expanded", "true"); syncPanels();
   orQ.value = ""; editingKey = ""; tab = provOf(current); shownRecent = [...recent]; list.scrollTop = 0; renderMenu();
   setActive(Math.max(0, opts.findIndex(li => li.dataset.ref === current)));
   orQ.focus();
 }
 function closeMenu() {
-  menu.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); q.focus();
+  menu.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); syncPanels(); q.focus();
 }
 // Select a model. The picker stays open unless `close`; rows, pill and reasoning update right away,
 // Python confirms with the next setStatus.
@@ -1192,12 +1200,15 @@ function openViewer(thumb) {
   viewer.classList.add("open", "still");
   vImg.src = thumb.src;
   vPlace(r.left, r.top, r.width, r.height);  // start exactly over the image in the chat…
-  const go = () => requestAnimationFrame(() => { viewer.classList.remove("still"); viewer.classList.add("shown"); vFit(); });
+  const go = () => requestAnimationFrame(() => {
+    viewer.classList.remove("still"); viewer.classList.add("shown"); syncPanels(); vFit();
+  });
   vImg.complete && vImg.naturalWidth ? go() : (vImg.onload = go);  // …then grow to fit
 }
 function closeViewer() {
   if (!viewerOpen()) return;
   viewer.classList.remove("shown", "zoomed", "following");
+  syncPanels();
   const r = vFrom?.getBoundingClientRect();
   if (r) vPlace(r.left, r.top, r.width, r.height);  // shrink back into the chat
   setTimeout(() => viewer.classList.remove("open"), 180);
