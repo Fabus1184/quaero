@@ -104,7 +104,11 @@ html, body {
 /* ---- transcript */
 #log { flex: 1; overflow-y: auto; padding: 6px 22px 18px; scroll-behavior: smooth; }
 #log::-webkit-scrollbar { width: 10px; }
-#log::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3px solid var(--bg); }
+/* the inset comes from a transparent border, so a see-through window stays see-through here too */
+#log::-webkit-scrollbar-thumb {
+  background: var(--line); border-radius: 10px; border: 3px solid transparent; background-clip: padding-box;
+}
+#log::-webkit-scrollbar-track, #model-list::-webkit-scrollbar-track { background: transparent; }
 .turn { padding-top: 14px; }
 .turn + .turn { border-top: 1px solid var(--line); margin-top: 14px; }
 .ask {

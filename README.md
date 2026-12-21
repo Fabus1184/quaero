@@ -195,7 +195,7 @@ and quaero keeps it readable only by you; if you add keys by hand, run
 are a fallback when the file has no key.
 
 For a see-through window like a translucent terminal, set `opacity` below 1 (e.g.
-`opacity = 0.6`). On GNOME 51+ and KDE the desktop behind it is blurred.
+`opacity = 0.8`). On GNOME 51+ and KDE the desktop behind it is blurred.
 
 ## 🔍 How it works
 
