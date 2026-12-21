@@ -18,11 +18,7 @@ the hundreds of models on **OpenRouter**, all from one picker.
 **Install it with your coding agent** (Claude Code, Codex, …): paste this.
 
 ```text
-Install quaero on this Linux machine: https://github.com/Fabus1184/quaero
-Read its AGENTS.md and follow the "Installing it for a user" section: install the
-system packages for my distro, install quaero with pipx, set up a keyboard shortcut
-for my desktop, and tell me which model providers I can use and how to connect them.
-Ask me before using sudo, before picking the shortcut and before entering any API key.
+Install https://github.com/Fabus1184/quaero on this machine by following its AGENTS.md.
 ```
 
 <img src="docs/montage-question.png" alt="quaero open over a terminal, answering a question about the latest Linux kernel after searching the web">
