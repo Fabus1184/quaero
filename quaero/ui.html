@@ -19,7 +19,7 @@
   --api: #8ab4f8;
   --or: #b392f0;
   /* glass: floating panels are translucent and blur what's behind them */
-  --glass: color-mix(in srgb, var(--bg) var(--window-alpha, 100%), transparent);
+  --glass: color-mix(in srgb, var(--bg) min(100%, var(--window-alpha, 100%) + 10%), transparent);
   --glass-edge: rgba(255, 255, 255, .11);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07);
 }
@@ -38,7 +38,7 @@
   --ok: #1a7f37;
   --api: #1a5fb4;
   --or: #7d3ec0;
-  --glass: color-mix(in srgb, var(--bg) var(--window-alpha, 100%), transparent);
+  --glass: color-mix(in srgb, var(--bg) min(100%, var(--window-alpha, 100%) + 10%), transparent);
   --glass-edge: rgba(0, 0, 0, .08);
   --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .7);
 }
@@ -227,7 +227,7 @@ kbd {
 #model[data-prov="api"], #menu[data-prov="api"] { --accent: var(--api); }
 #model[data-prov="or"], #menu[data-prov="or"] { --accent: var(--or); }
 /* every floating surface is the same frosted glass */
-/* Floating panels are as see-through as the window (config "opacity"). WebKit can't blur
+/* Floating panels are 10 points more solid than the window (config "opacity"). WebKit can't blur
    behind them on a transparent page, so a blurred copy of the chat (#frost) fills the shape
    of each open panel, with a matching hole in the chat; the compositor blurs the desktop. */
 #menu, #tools-menu, #keypop {
@@ -235,7 +235,8 @@ kbd {
   box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.18), var(--glass-shine);
 }
 #tip { background: var(--user); border: 1px solid var(--glass-edge); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
-#frost { position: fixed; z-index: 5; pointer-events: none; filter: blur(7px); }
+/* above the chat, below #bar (5), which holds the picker */
+#frost { position: fixed; z-index: 1; pointer-events: none; filter: blur(7px); }
 #frost[hidden] { display: none; }
 #log { transition: filter .15s; }
 .translucent.viewer-open #log { filter: blur(6px); }

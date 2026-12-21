@@ -64,4 +64,5 @@ webkit_sandbox = true
 
 # Window opacity from 0.3 to 1. Below 1 your desktop shows through the popup, like a
 # translucent terminal, and is blurred where the desktop supports it (GNOME 51+, KDE).
+# Menus that open over the chat are 0.1 more solid than the window.
 opacity = 1.0

@@ -198,7 +198,7 @@ are a fallback when the file has no key.
 
 For a see-through window like a translucent terminal, set `opacity` below 1 (e.g.
 `opacity = 0.85`). On GNOME 51+ and KDE the desktop behind it is blurred, and the model
-picker and Tools menu blur the part of the chat they cover.
+picker and Tools menu, slightly more solid, blur the part of the chat they cover.
 
 ## 🔍 How it works
 
