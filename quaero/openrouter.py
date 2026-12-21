@@ -16,7 +16,7 @@ from gi.repository import GLib
 API = "https://openrouter.ai/api/v1"
 CATALOG_TTL = 6 * 3600
 STATS_TTL = 15 * 60
-HEADERS = {"HTTP-Referer": "https://github.com/Fabus1184/btw-llm", "X-Title": "btw-llm"}
+HEADERS = {"HTTP-Referer": "https://github.com/Fabus1184/quaero", "X-Title": "quaero"}
 
 
 def _on_main(fn, *args):
@@ -53,6 +53,14 @@ def _num(v):
         return None
 
 
+def _clip(text, limit):
+    """Text up to `limit` characters, cut at a word boundary and marked with "…" if longer."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
+
+
 def _compact(m):
     """The fields the model picker needs."""
     p = m.get("pricing") or {}
@@ -62,6 +70,7 @@ def _compact(m):
     return {
         "id": m["id"],
         "name": m.get("name") or m["id"],
+        "desc": _clip(m.get("description") or "", 600),
         "ctx": m.get("context_length") or 0,
         "in": inp,
         "out": out,
@@ -276,7 +285,7 @@ class ChatStream:
                 except ValueError:
                     continue
                 if chunk.get("error"):
-                    raise RuntimeError(chunk["error"].get("message", str(chunk["error"])))
+                    raise RuntimeError(describe_error(chunk["error"]))
                 usage = chunk.get("usage") or usage
                 for choice in chunk.get("choices") or []:
                     delta = choice.get("delta") or {}
@@ -300,14 +309,40 @@ class ChatStream:
         return usage
 
 
+def describe_error(err):
+    """OpenRouter's error message plus what the provider behind it said, if anything.
+
+    Provider errors come as metadata.raw (often JSON with a detail/message field) and
+    metadata.provider_name; the top-level message alone is usually generic.
+    """
+    if not isinstance(err, dict):
+        return str(err)
+    msg = err.get("message") or "unknown error"
+    meta = err.get("metadata") or {}
+    raw = meta.get("raw")
+    if isinstance(raw, str):
+        with contextlib.suppress(ValueError):
+            raw = json.loads(raw)
+    if isinstance(raw, dict):
+        inner = raw.get("error") if isinstance(raw.get("error"), dict) else raw
+        raw = inner.get("detail") or inner.get("message") or inner.get("title") or json.dumps(raw)
+    if raw:
+        msg += f"\n{meta.get('provider_name') or 'Provider'}: {str(raw).strip()[:600]}"
+    elif meta.get("reasons"):  # moderation
+        msg += "\nReasons: " + ", ".join(map(str, meta["reasons"]))
+    return msg
+
+
 def _http_error(e):
     msg = e.reason
     with contextlib.suppress(ValueError, AttributeError, OSError):
-        msg = json.load(e).get("error", {}).get("message", msg)
+        body = json.load(e)
+        msg = describe_error(body.get("error")) if body.get("error") else json.dumps(body)[:600]
     hint = {
-        401: " — check openrouter_api_key in ~/.config/btw-llm/config.toml",
+        401: " — check your OpenRouter key (model picker → OpenRouter).",
         402: " — out of OpenRouter credits.",
         429: (" — rate limited. Free models share capacity and are often busy;"
               " try again in a moment or pick another model."),
     }.get(e.code, "")
-    return f"OpenRouter {e.code}: {msg}{hint}"
+    first, _, rest = msg.partition("\n")
+    return f"OpenRouter {e.code}: {first}{hint}" + (f"\n{rest}" if rest else "")

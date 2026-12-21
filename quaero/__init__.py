@@ -1,4 +1,4 @@
-"""btw-llm: a hotkey-launched popup for quick questions to Claude and OpenRouter models."""
+"""quaero: a hotkey-launched popup for quick questions to Claude and OpenRouter models."""
 
 import gi
 

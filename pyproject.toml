@@ -3,31 +3,31 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "btw-llm"
-version = "0.1.0"
-description = "A hotkey-launched Linux desktop popup for quick questions to Claude (via your subscription) and OpenRouter models"
+name = "quaero"
+version = "0.2.0"
+description = "A hotkey-launched Linux desktop popup for quick questions to Claude (via your subscription or the Anthropic API) and OpenRouter models"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "GPL-3.0-or-later"
 authors = [{ name = "Fabian Lippold" }]
 # PyGObject, GTK 4, libadwaita and WebKitGTK 6.0 come from the system package
 # manager; install into an environment with access to system site-packages.
-dependencies = ["markdown", "pygments"]
+dependencies = ["markdown", "pygments", "anthropic>=2.20", "latex2mathml>=3.77"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff==0.8.6"]
 
 [project.urls]
-Homepage = "https://github.com/Fabus1184/btw-llm"
+Homepage = "https://github.com/Fabus1184/quaero"
 
 [project.gui-scripts]
-btw-llm = "btw_llm.app:main"
+quaero = "quaero.app:main"
 
 [tool.setuptools]
-packages = ["btw_llm"]
+packages = ["quaero"]
 
 [tool.setuptools.package-data]
-btw_llm = ["ui.html"]
+quaero = ["ui.html"]
 
 [tool.ruff]
 line-length = 110

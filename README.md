@@ -1,22 +1,21 @@
 <div align="center">
 
-# 💬 btw-llm
+# 💬 quaero
 
-*"Oh, by the way — quick question…"*
+*Latin, "I seek, I ask" · pronounced KWY-ro*
 
-[![CI](https://github.com/Fabus1184/btw-llm/actions/workflows/ci.yml/badge.svg)](https://github.com/Fabus1184/btw-llm/actions/workflows/ci.yml)
+[![CI](https://github.com/Fabus1184/quaero/actions/workflows/ci.yml/badge.svg)](https://github.com/Fabus1184/quaero/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![GTK 4](https://img.shields.io/badge/GTK-4-4A86CF?logo=gtk&logoColor=white)
 ![Linux](https://img.shields.io/badge/platform-Linux-FCC624?logo=linux&logoColor=black)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 
-A hotkey popup for the Linux desktop: press a shortcut, type a question, get a
-fast answer rendered as Markdown. Talks to Claude through your **Claude
-subscription** (via Claude Code) and to any model on **OpenRouter**. Use either
-or both.
+A hotkey popup for the Linux desktop: press a shortcut, ask, get a fast answer.
+Use Claude through your **Claude subscription** or the **Claude API**, or any of
+the hundreds of models on **OpenRouter**, all from one picker.
 
-![btw-llm open over a terminal on a Linux desktop](docs/desktop.png)
+<img src="docs/answer.png" alt="quaero answering with a Mandelbrot plot it made in sandboxed Python, with typeset math" width="720">
 
 </div>
 
@@ -24,20 +23,24 @@ or both.
 
 - ⚡ **Fast** — a Claude process warms up while you type; Haiku typically starts
   answering in about a second.
-- 📝 **Markdown answers** with syntax-highlighted, copyable code blocks and tables.
-- 🔀 **Model picker** with Claude Haiku / Sonnet / Opus plus a search over every
-  OpenRouter model, ranked by weekly popularity, with price, context size and
-  measured speed. Switching models mid-chat keeps the conversation.
-- 🧠 **Reasoning levels** per model: Claude's low → max, and whatever each
-  OpenRouter model supports (off / on / effort levels).
+- 🔀 **One picker, three providers** — your Claude subscription (via Claude Code),
+  the Claude API and OpenRouter, side by side in one table with price, time to
+  first token and speed. Sort by any column, search by name, and set the
+  reasoning level right on the model. Switching models mid-chat keeps the
+  conversation.
+- 🐍 **Charts and files** — models can run Python in a sandbox; the images they
+  make show up in the chat (click to enlarge), other files as a link.
+- 🧮 **Math typeset as math** — formulas are written in TeX and rendered natively.
 - 🛠️ **Tools** — web search, an exact calculator (qalc) and sandboxed Python,
-  shown inline as the model uses them. Switch them in the 🧰 Tools menu.
+  shown inline as the model uses them.
+- 📝 **Markdown answers** with highlighted, copyable code blocks and tables.
+- 💸 **Costs in view** — every answer shows how long it took and what it cost.
 - 📋 **Paste anything** — short plain text lands in the prompt; images, files,
-  long text and formatted text (e.g. from an editor) become attachments.
+  long text and formatted text become attachments.
 - 🪶 **Nothing in the background** — it starts on the hotkey and exits when
-  closed. Closing discards the conversation; only settings and caches stay on disk.
+  closed. Closing discards the conversation; only settings and caches stay.
 
-<p align="center"><img src="docs/picker.png" alt="Model picker" width="640"></p>
+<p align="center"><img src="docs/picker.png" alt="The model picker: provider tabs and a table of models with rank, price, TTFT and speed" width="720"></p>
 
 ## 📦 Requirements
 
@@ -45,10 +48,11 @@ or both.
 - Python 3.11+ with PyGObject, GTK 4, libadwaita and WebKitGTK 6.0 from your
   distribution (these can't come from pip)
 - At least one model provider:
-  - **Claude models**: [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
-    (the `claude` command), logged in with your Claude subscription
-  - **OpenRouter models**: an [OpenRouter API key](https://openrouter.ai/keys)
-    in the config or `OPENROUTER_API_KEY`
+  - **Claude subscription**: [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+    (the `claude` command), logged in with your Claude plan
+  - **Claude API**: an [Anthropic API key](https://platform.claude.com/settings/keys),
+    billed per token, separately from any subscription
+  - **OpenRouter**: an [OpenRouter API key](https://openrouter.ai/keys)
 
 | Distro | Packages |
 |---|---|
@@ -58,39 +62,46 @@ or both.
 
 | Distro | Optional, for the calculator and Python tools |
 |---|---|
-| Arch | `libqalculate bubblewrap` |
-| Fedora | `qalculate bubblewrap` |
-| Debian / Ubuntu | `qalc bubblewrap` |
+| Arch | `libqalculate bubblewrap python-matplotlib` |
+| Fedora | `qalculate bubblewrap python3-matplotlib` |
+| Debian / Ubuntu | `qalc bubblewrap python3-matplotlib` |
 
 ## 🚀 Install
 
 ```sh
-pipx install --system-site-packages git+https://github.com/Fabus1184/btw-llm
+pipx install --system-site-packages git+https://github.com/Fabus1184/quaero
 ```
 
 `--system-site-packages` lets the app use the GTK bindings from your distro;
-everything else is installed into its own environment. This puts a `btw-llm`
-command in `~/.local/bin`. Update with `pipx upgrade btw-llm`, remove with
-`pipx uninstall btw-llm`.
+everything else is installed into its own environment. This puts a `quaero`
+command in `~/.local/bin`. Update with `pipx upgrade quaero`, remove with
+`pipx uninstall quaero`.
 
 <details>
 <summary>Without pipx</summary>
 
 ```sh
-python3 -m venv --system-site-packages ~/.local/share/btw-llm/venv
-~/.local/share/btw-llm/venv/bin/pip install git+https://github.com/Fabus1184/btw-llm
+python3 -m venv --system-site-packages ~/.local/share/quaero/venv
+~/.local/share/quaero/venv/bin/pip install git+https://github.com/Fabus1184/quaero
 ```
 
-The command is then `~/.local/share/btw-llm/venv/bin/btw-llm`.
+The command is then `~/.local/share/quaero/venv/bin/quaero`.
+</details>
+
+<details>
+<summary>Coming from btw-llm</summary>
+
+quaero was called btw-llm before. Run `pipx uninstall btw-llm`, install as
+above and point your hotkey at `quaero`. Your config, keys and settings move
+from the `btw-llm` folders to `quaero` on first start.
 </details>
 
 ## ⌨️ Set up the hotkey
 
-btw-llm is meant to be launched from a keyboard shortcut: the first press opens
-it, the next press closes it. Bind any key to the `btw-llm` command in your
-desktop's settings. Super+B ("b" for btw) is free by default on most desktops.
-Use the full path, since shortcut daemons often don't search `~/.local/bin`;
-`which btw-llm` prints it.
+quaero is meant to be launched from a keyboard shortcut: the first press opens
+it, the next press closes it. Bind any key to the `quaero` command in your
+desktop's settings, using the full path (`which quaero` prints it), since
+shortcut daemons often don't search `~/.local/bin`.
 
 | Desktop | Where |
 |---|---|
@@ -98,56 +109,12 @@ Use the full path, since shortcut daemons often don't search `~/.local/bin`;
 | KDE Plasma | System Settings → Keyboard → Shortcuts → Add New → Command or Script |
 | Xfce | Settings → Keyboard → Application Shortcuts → Add |
 | Cinnamon | System Settings → Keyboard → Shortcuts → Custom Shortcuts → Add custom shortcut |
-| Sway / i3 | `bindsym $mod+b exec ~/.local/bin/btw-llm` |
-| Hyprland | `bind = SUPER, B, exec, ~/.local/bin/btw-llm` |
+| Sway / i3 | `bindsym $mod+b exec ~/.local/bin/quaero` |
+| Hyprland | `bind = SUPER, B, exec, ~/.local/bin/quaero` |
 
 On tiling window managers, make the popup float by matching its app ID
-`io.github.Fabus1184.BtwLLM`, e.g. in Sway:
-`for_window [app_id="io.github.Fabus1184.BtwLLM"] floating enable`.
-
-## 🧰 Tools
-
-Models can call tools on their own when a question needs them. Each call shows
-up in the answer as a small block (🔍 search query and sources, 🧮 the
-calculation, 🐍 the code and its output) that expands for details. Switch tools
-on or off in the 🧰 Tools menu in the footer; the choice is remembered.
-
-<p align="center">
-  <img src="docs/tools.png" alt="An answer that used web search and the calculator" width="58%">
-  <img src="docs/tools-menu.png" alt="The Tools menu" width="34%">
-</p>
-
-| Tool | What it does | Needs |
-|---|---|---|
-| 🔍 **Web** | Searches the web for current or niche facts | See below |
-| 🧮 **Calc** | Exact math, unit and currency conversions via [qalc](https://qalculate.github.io/) | `qalc` |
-| 🐍 **Python** | Runs Python for real computation | `bwrap` ([bubblewrap](https://github.com/containers/bubblewrap)) |
-
-Python runs in a bubblewrap sandbox: no network, no access to your home or any
-user files, a read-only system, a throwaway `/tmp`, a 20 s time limit and memory
-caps. That matters because a model that just read a web page shouldn't be able
-to touch your machine. Tools whose program isn't installed are hidden.
-
-### 💸 What web search costs
-
-| Model | Search through | Cost |
-|---|---|---|
-| Claude | Claude Code's built-in WebSearch | included in your subscription (counts toward its usage limits) |
-| OpenRouter, default | OpenRouter's [server-side search](https://openrouter.ai/docs/features/web-search) (Parallel engine, fast mode) | **≈ $0.001 per search**, billed to your OpenRouter credits |
-| OpenRouter + [Tavily](https://tavily.com) key | Tavily, from your machine | **free** up to 1,000 searches/month, no card needed |
-| OpenRouter + [Exa](https://exa.ai) key | Exa, from your machine | **free** up to ~$10 of searches/month (~1,400), no card needed |
-
-The 🧰 Tools menu in the footer shows the current price of web search, and every
-search block in an answer shows how many searches ran and what they cost. In the
-same menu you choose what OpenRouter models search with (OpenRouter and its
-engine, Tavily or Exa) and paste a Tavily or Exa key. If you pick Tavily or Exa
-without a key, OpenRouter models don't search at all rather than falling back
-to paid search. Keys can also go in the config (`tavily_api_key`,
-`exa_api_key`) or the environment (`TAVILY_API_KEY`, `EXA_API_KEY`). Engine prices for
-`openrouter_web_search` are on [OpenRouter's page](https://openrouter.ai/docs/features/web-search).
-
-OpenRouter models get tools only if they support tool calling. Claude gets the
-local tools through a small built-in MCP server (`python -m btw_llm.mcp`).
+`io.github.Fabus1184.Quaero`, e.g. in Sway:
+`for_window [app_id="io.github.Fabus1184.Quaero"] floating enable`.
 
 ## 🎯 Use
 
@@ -160,43 +127,91 @@ local tools through a small built-in MCP server (`python -m btw_llm.mcp`).
 | Ctrl+Shift+C | copy the last answer as Markdown |
 | Ctrl+V | paste text, images or files |
 
-Click the model pill to switch models. Inside the picker, type to search
-OpenRouter, use the arrow keys and Enter to pick, and set the reasoning level in
-the bar at the bottom. Your last model and per-model reasoning levels are
-remembered.
+Click the model at the top right to open the picker. Tab switches between
+providers, typing searches, the arrow keys and Enter pick a model, and the
+reasoning level sits right under the selected model. The key button at the top
+right of the picker adds or replaces an API key. Your last model and per-model
+reasoning levels are remembered.
+
+## 🧰 Tools
+
+Models call tools on their own when a question needs them. Each call shows up
+in the answer as a small block that expands for details. Switch tools on or off
+in the Tools menu at the bottom left; the choice is remembered.
+
+<p align="center"><img src="docs/tools-menu.png" alt="The Tools menu: web search, calculator and Python" width="420"></p>
+
+| Tool | What it does | Needs |
+|---|---|---|
+| 🔍 **Web search** | Looks up current or niche facts | See below |
+| 🧮 **Calculator** | Exact math, unit and currency conversions via [qalc](https://qalculate.github.io/) | `qalc` |
+| 🐍 **Python** | Real computation, charts and files | `bwrap` ([bubblewrap](https://github.com/containers/bubblewrap)) |
+
+**Python** runs in a bubblewrap sandbox: no network, no access to your home or
+any user files, a read-only system, a 20 s time limit and memory caps. That
+matters because a model that just read a web page shouldn't be able to touch
+your machine. Each conversation gets one writable folder in your runtime
+directory (in RAM), created when Python first runs and deleted with the
+conversation. Files the model chooses to show you appear below its code: images
+in the chat (click to enlarge, click again to zoom where you point), anything
+else as a link that opens your file manager there. Files are never opened or run.
+
+Tools whose program isn't installed are hidden. OpenRouter models get tools only
+if they support tool calling.
+
+### 💸 What web search costs
+
+| Model | Searches with | Cost |
+|---|---|---|
+| Claude subscription | Claude Code's built-in search | included in your plan (counts toward its usage limits) |
+| Claude API | Anthropic's server-side search | **1¢ per search**, billed to your API key |
+| OpenRouter, default | OpenRouter's [server-side search](https://openrouter.ai/docs/features/web-search) | **≈ 0.1¢ per search**, billed to your OpenRouter credits |
+| OpenRouter + [Tavily](https://tavily.com) key | Tavily, from your machine | **free** up to 1,000 searches/month |
+| OpenRouter + [Exa](https://exa.ai) key | Exa, from your machine | **free** up to ~$10 of searches/month |
+
+The Tools menu shows who searches and what it costs for the current model, and
+is where OpenRouter models' search provider and engine are chosen. Picking Tavily
+or Exa without a key turns search off rather than falling back to paid search.
 
 ## ⚙️ Configure
 
 Everything works without a config file. To change settings, copy
-[`config.example.toml`](config.example.toml) to `~/.config/btw-llm/config.toml`
-and edit it; it documents every option. If you put API keys in it, make it
-private with `chmod 600 ~/.config/btw-llm/config.toml`. The OpenRouter key can also come from
-the `OPENROUTER_API_KEY` environment variable.
+[`config.example.toml`](config.example.toml) to `~/.config/quaero/config.toml`;
+it documents every option.
 
-Using only OpenRouter? Pick a model once in the picker (it's remembered), or set
-a default like `model = "or:deepseek/deepseek-v4.1-flash"` in the config.
+API keys live only in that file. Keys you paste in the app are written into it,
+and quaero keeps it readable only by you; if you add keys by hand, run
+`chmod 600 ~/.config/quaero/config.toml`. The environment variables
+`ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` and `EXA_API_KEY`
+are a fallback when the file has no key.
 
 ## 🔍 How it works
 
-- **Claude** runs as `claude -p` in stream-json mode with all tools, MCP servers,
-  user settings and session persistence disabled, so it is a plain chat on your
-  subscription and conversations aren't saved locally. It counts toward your
-  subscription's usage limits like any Claude Code use.
-- **OpenRouter** is called directly over its streaming chat API. The model list
-  is cached for 6 hours in `~/.cache/btw-llm/`. Speeds shown with `~` are
-  OpenRouter's 30-minute stats; the others are measured from your own requests.
-- When you switch between models mid-chat, a fresh Claude process gets the
-  earlier turns replayed as text, so context carries over in both directions.
-- Settings made in the app (last model, reasoning levels, tools, web search
-  provider and any Tavily/Exa key you paste) and measured speeds are kept in
-  `~/.local/state/btw-llm/state.json`. Like the config file, it stores keys in
-  plain text, readable only by your user.
+- **Claude subscription**: quaero runs Claude Code as `claude -p` in stream-json
+  mode, with its tools, MCP servers, settings and session saving off, so it's a
+  plain chat on your plan. The model list, with what each alias currently points
+  to, comes from Claude Code itself.
+- **Claude API**: called with the official `anthropic` SDK, streaming, with
+  prompt caching. Fable 5.1, Opus 5.5, Opus 5 and Sonnet 5.5 use Anthropic's
+  [refusal fallback](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback):
+  if the model declines, another Claude model answers, and the answer says so.
+- **OpenRouter**: called over its streaming chat API. The catalog is cached for
+  6 hours and ranked by weekly usage; speeds marked `~` are OpenRouter's
+  30-minute stats, the others your own measurements.
+- **Math**: models are asked to write formulas in TeX, which quaero converts to
+  MathML (via [latex2mathml](https://github.com/roniemartinez/latex2mathml)) and
+  WebKit draws natively. The result is filtered so no markup but math reaches
+  the page.
+- Switching models mid-chat replays the conversation to the new one, so context
+  carries over in both directions.
+- Choices made in the app (last model, reasoning levels, tools), measured speeds
+  and the subscription's model list are kept in `~/.local/state/quaero/`. It
+  holds no keys.
 
 ## 🩺 Troubleshooting
 
 - **Window opens off-center**: Wayland doesn't let apps place their own
-  windows, so the desktop decides. On GNOME,
-  `gsettings set org.gnome.mutter center-new-windows true` fixes it.
+  windows. On GNOME, `gsettings set org.gnome.mutter center-new-windows true`.
 - **Claude answers with a login error**: run `claude` once in a terminal and log in.
 - **"WebKit's sandbox can't start"** (or a crash mentioning `bwrap: setting up
   uid map: Permission denied`): your system blocks unprivileged user namespaces,
@@ -205,27 +220,34 @@ a default like `model = "or:deepseek/deepseek-v4.1-flash"` in the config.
   the same sandbox and is hidden in that case. Options, from narrowest to
   broadest:
   1. **Allow it for this app only** with an AppArmor profile that grants
-     `userns` to btw-llm, as Ubuntu's AppArmor maintainers recommend; see
+     `userns` to quaero, as Ubuntu's AppArmor maintainers recommend; see
      [Ubuntu's notes on the restriction](https://ubuntu.com/blog/ubuntu-23-10-restricted-unprivileged-user-namespaces).
      Don't add a generic profile for `/usr/bin/bwrap`: it lets any program
      bypass the restriction, and it can clash with Ubuntu's own profiles.
-  2. **Turn WebKit's sandbox off for btw-llm only** with `webkit_sandbox = false`
-     in the config. btw-llm's view only shows its own page and model output
-     with HTML escaped (links open in your browser), so the exposure is small,
-     but it is a real reduction in protection. The Python tool stays off.
+  2. **Turn WebKit's sandbox off for quaero only** with `webkit_sandbox = false`
+     in the config. quaero's view only shows its own page and filtered model
+     output (links open in your browser), so the exposure is small, but it is a
+     real reduction in protection. The Python tool stays off.
   3. **Last resort:** `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`
      lifts the restriction for *every* program on the machine until reboot.
      It's how the CI machine runs, but it weakens your whole system, so
      prefer the options above.
-- **Debugging the UI**: `BTW_DEBUG=1 btw-llm` enables the WebKit inspector
+- **Debugging the UI**: `QUAERO_DEBUG=1 quaero` enables the WebKit inspector
   (right-click → Inspect).
+
+## 📜 The name
+
+*Quaero* is Latin for "I seek" and also "I ask": the first-person form of
+*quaerere*, to look for, to inquire. The same root gives English *query*,
+*question*, *quest* and *inquire*, so the name covers both halves of what the
+app is for: you ask, and it goes looking.
 
 ## 🛠️ Development
 
 ```sh
 python3 -m venv --system-site-packages .venv
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/btw-llm          # run it
+.venv/bin/quaero           # run it
 .venv/bin/pytest           # tests
 .venv/bin/ruff check .     # lint
 ```
@@ -234,17 +256,18 @@ CI runs the tests and lint on every push, builds the package and starts the app
 headless.
 
 ```
-btw_llm/
-  app.py         window, conversation flow, clipboard
-  claude.py      claude CLI session
-  openrouter.py  OpenRouter catalog, stats, streaming chat
-  content.py     attachments and message formats
-  render.py      Markdown → HTML
-  config.py      config, state, paths
-  tools.py       local tools (calculator, sandboxed Python)
-  mcp.py         MCP server exposing them to Claude Code
-  ui.html        the whole UI (HTML/CSS/JS)
-tests/           pytest suite
+quaero/
+  app.py            window, conversation flow, clipboard, files from the Python tool
+  claude.py         Claude Code session and its model list
+  anthropic_api.py  Claude API model list, streaming chat
+  openrouter.py     OpenRouter catalog, stats, streaming chat
+  content.py        attachments, message formats, money
+  render.py         Markdown, code blocks, math and tool blocks → HTML
+  config.py         config, state, paths
+  tools.py          local tools (calculator, sandboxed Python)
+  mcp.py            MCP server exposing them to Claude Code
+  ui.html           the whole UI (HTML/CSS/JS)
+tests/              pytest suite
 ```
 
 ## 📄 License

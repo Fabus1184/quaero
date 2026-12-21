@@ -10,8 +10,40 @@ from gi.repository import Gio, GLib
 
 from . import tools
 from .config import CACHE_DIR
+from .render import MATH_PROMPT
 
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
+# Claude Code's effort when none is passed (code.claude.com/docs/en/model-config):
+# Fable 5.2 and the 5.5 models default to medium, Opus 4.7 to xhigh, all others to high.
+# As of Claude Code 2.1.296, haiku/sonnet/opus resolve to the 5.5 models but fable to
+# Fable 5.1 (the CLI's init event names the model an alias resolves to).
+MEDIUM_DEFAULT = {"haiku", "sonnet", "opus", "claude-fable-5-2", "claude-opus-5-5",
+                  "claude-sonnet-5-5", "claude-haiku-5-5"}
+
+
+def default_effort(model):
+    if model in MEDIUM_DEFAULT:
+        return "medium"
+    return "xhigh" if model == "claude-opus-4-7" else "high"
+
+
+def model_list(cli_models):
+    """The subscription's models, from the `models` of Claude Code's initialize response.
+
+    Each entry names the alias or id to pass to --model ("value"), the model it resolves
+    to, a short description and the effort levels it takes. The "default" entry is skipped.
+    """
+    out = []
+    for m in cli_models or []:
+        value = m.get("value")
+        if not value or value == "default":
+            continue
+        resolved = m.get("resolvedModel") or value
+        efforts = (m.get("supportedEffortLevels") or EFFORTS) if m.get("supportsEffort") else []
+        out.append({"id": value, "name": "Claude " + (m.get("displayName") or value),
+                    "desc": m.get("description") or "", "resolved": resolved, "efforts": efforts,
+                    "default_effort": default_effort(resolved) if efforts else None})
+    return out
 
 
 class ClaudeSession:
@@ -21,7 +53,7 @@ class ClaudeSession:
     fires if the process dies on its own.
     """
 
-    def __init__(self, cfg, model, effort, tool_ids, on_event, on_exit):
+    def __init__(self, cfg, model, effort, tool_ids, on_event, on_exit, workspace=None):
         self.model = model
         self.effort = effort
         self.tool_ids = list(tool_ids)
@@ -35,12 +67,13 @@ class ClaudeSession:
         argv = [
             cfg["claude_path"], "-p",
             "--model", model,
-            *tool_args(self.tool_ids),
+            *tool_args(self.tool_ids, workspace),
             "--strict-mcp-config",
             "--setting-sources", "",
             "--no-session-persistence",
             "--disable-slash-commands",
-            "--system-prompt", cfg["system_prompt"] + (tools.TOOLS_PROMPT if self.tool_ids else ""),
+            "--system-prompt",
+            cfg["system_prompt"] + MATH_PROMPT + (tools.TOOLS_PROMPT if self.tool_ids else ""),
             "--input-format", "stream-json",
             "--output-format", "stream-json",
             "--include-partial-messages",
@@ -65,6 +98,9 @@ class ClaudeSession:
         self._read(self.stdout, self._on_line)
         self._read(self.stderr, self._on_err)
         self.proc.wait_async(self.cancel, self._on_wait)
+        # Answers with the subscription's models and plan, without a prompt or any usage.
+        with contextlib.suppress(GLib.Error):
+            self._control({"subtype": "initialize"})
 
     def _read(self, stream, callback):
         stream.read_line_async(GLib.PRIORITY_DEFAULT, self.cancel, callback)
@@ -126,17 +162,20 @@ class ClaudeSession:
             self.proc.force_exit()
 
 
-def tool_args(tool_ids):
-    """CLI flags offering web search (Claude Code's own) and our local tools (via MCP)."""
+def tool_args(tool_ids, workspace=None):
+    """CLI flags offering web search (Claude Code's own) and our local tools (via MCP).
+
+    `workspace` is the conversation's folder for the Python tool (mounted as /work).
+    """
     builtin = ["WebSearch"] if "web" in tool_ids else []
     local = [t for t in tool_ids if t in tools.LOCAL_TOOLS]
     args = ["--tools", ",".join(builtin)]
     if local:
         package_root = str(Path(__file__).resolve().parent.parent)
-        server = {"command": sys.executable, "args": ["-m", "btw_llm.mcp", *local],
-                  "env": {"PYTHONPATH": package_root}}
-        args += ["--mcp-config", json.dumps({"mcpServers": {"btw": server}})]
-    allowed = builtin + [f"mcp__btw__{t}" for t in local]
+        server = {"command": sys.executable, "args": ["-m", "quaero.mcp", *local],
+                  "env": {"PYTHONPATH": package_root, "QUAERO_WORKSPACE": str(workspace or "")}}
+        args += ["--mcp-config", json.dumps({"mcpServers": {"quaero": server}})]
+    allowed = builtin + [f"mcp__quaero__{t}" for t in local]
     if allowed:
         # Pre-approve exactly these; anything else would need a prompt, which is denied.
         args += ["--allowedTools", *allowed, "--permission-prompts", "none"]
@@ -147,4 +186,4 @@ def tool_id(name):
     """Map a Claude Code tool name to our tool id."""
     if name == "WebSearch":
         return "web"
-    return name.removeprefix("mcp__btw__")
+    return name.removeprefix("mcp__quaero__")

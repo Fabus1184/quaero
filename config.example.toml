@@ -1,12 +1,14 @@
-# btw-llm config: ~/.config/btw-llm/config.toml
+# quaero config: ~/.config/quaero/config.toml
 # Changes apply the next time you open the window.
 
-# Default model: a Claude alias (haiku, sonnet, opus, fable) or "or:<openrouter id>".
+# Default model: a Claude alias (haiku, sonnet, opus, fable) for your subscription,
+# "api:<model id>" for the Anthropic API (e.g. "api:claude-haiku-5-5") or "or:<openrouter id>".
 # The last model picked in the selector is remembered and wins over this.
 model = "haiku"
 
-# Claude models listed in the selector. Entries are an alias or model id, or a
-# table to set the label: { id = "claude-sonnet-5-5", name = "Sonnet 5.5", desc = "Pinned" }
+# Subscription models: quaero lists the ones Claude Code offers your plan (asked at
+# startup, no usage). This list is only used until Claude Code has answered once.
+# Entries are an alias or model id, or a table: { id = "claude-sonnet-5-5", name = "Sonnet 5.5" }
 models = ["haiku", "sonnet", "opus"]
 
 # Default Claude reasoning level: low | medium | high | xhigh | max, or "" for the
@@ -26,8 +28,15 @@ claude_path = "claude"
 # Extra flags for `claude -p`, e.g. ["--fallback-model", "sonnet"]
 extra_args = []
 
+# Anthropic API (https://platform.claude.com/settings/keys): every Claude model your key
+# can use, billed per token to your Claude Platform account, separate from the
+# subscription. Pasting a key in the model picker writes it here. ANTHROPIC_API_KEY is a fallback.
+# Fable 5.1, Opus 5.5, Opus 5 and Sonnet 5.5 use Anthropic's refusal fallback: if the
+# model declines a question, another Claude model answers it (marked on the answer).
+anthropic_api_key = ""
+
 # OpenRouter (https://openrouter.ai/keys) makes its whole model catalog searchable
-# in the selector. Can also come from the OPENROUTER_API_KEY environment variable.
+# in the selector. Pasting a key in the model picker writes it here. OPENROUTER_API_KEY is a fallback.
 openrouter_api_key = ""
 # Merged into every OpenRouter request body, e.g. { provider = { sort = "throughput" } }
 openrouter_extra = {}
@@ -50,5 +59,5 @@ paste_inline_max_lines = 25
 
 # WebKit sandboxes the page that draws the UI with bubblewrap. Only if your system
 # blocks that (see README, Troubleshooting) and you accept the trade-off, set this to
-# false to run btw-llm's web view without the sandbox.
+# false to run quaero's web view without the sandbox.
 webkit_sandbox = true

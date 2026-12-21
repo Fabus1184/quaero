@@ -1,4 +1,4 @@
-from btw_llm import config
+from quaero import config
 
 
 def test_model_ref():
@@ -52,3 +52,51 @@ def test_search_keys_from_environment(tmp_path, monkeypatch):
     cfg = config.load_config()
     assert cfg["tavily_api_key"] == "tvly-x"
     assert cfg["web_search"] == "auto"
+
+
+def test_migrate_old_dirs(tmp_path, monkeypatch):
+    old = tmp_path / "config" / "btw-llm"
+    old.mkdir(parents=True)
+    (old / "config.toml").write_text('model = "opus"\n')
+    kept = tmp_path / "state" / "quaero"
+    kept.mkdir(parents=True)
+    (tmp_path / "state" / "btw-llm").mkdir()
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config" / "quaero" / "config.toml")
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache" / "quaero")
+    monkeypatch.setattr(config, "STATE_PATH", kept / "state.json")
+    config.migrate_old_dirs()
+    assert (tmp_path / "config" / "quaero" / "config.toml").read_text() == 'model = "opus"\n'
+    assert not old.exists()
+    assert (tmp_path / "state" / "btw-llm").exists()  # never overwrite an existing new folder
+
+
+def test_write_config_value_keeps_the_rest(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    path.write_text('# my config\nmodel = "opus"\nopenrouter_api_key = ""   # or OPENROUTER_API_KEY\n'
+                    '\n[models.x]\nid = "y"\n')
+    monkeypatch.setattr(config, "CONFIG_PATH", path)
+    config.write_config_value("openrouter_api_key", "sk-or-1")
+    config.write_config_value("anthropic_api_key", 'sk-ant-"q"')
+    text = path.read_text()
+    assert text.startswith('# my config\nmodel = "opus"\n'
+                           'openrouter_api_key = "sk-or-1"   # or OPENROUTER_API_KEY\n')
+    # a new key lands before the first table, so it stays a top-level setting
+    assert text.index("anthropic_api_key") < text.index("[models.x]")
+    import tomllib
+    parsed = tomllib.loads(text)
+    assert parsed["anthropic_api_key"] == 'sk-ant-"q"' and parsed["models"]["x"]["id"] == "y"
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
+def test_move_state_keys(tmp_path, monkeypatch):
+    path = tmp_path / "config.toml"
+    path.write_text('exa_api_key = "from-config"\n')
+    monkeypatch.setattr(config, "CONFIG_PATH", path)
+    state = {"keys": {"anthropic": "sk-ant-1"},
+             "web": {"provider": "exa", "keys": {"exa": "old", "tavily": "tv"}}}
+    assert config.move_state_keys(state) is True
+    assert state == {"web": {"provider": "exa"}}
+    import tomllib
+    assert tomllib.loads(path.read_text()) == {"exa_api_key": "from-config", "anthropic_api_key": "sk-ant-1",
+                                              "tavily_api_key": "tv"}
+    assert config.move_state_keys(state) is False

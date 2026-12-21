@@ -1,4 +1,4 @@
-from btw_llm import content
+from quaero import content
 
 IMAGE = {"kind": "image", "name": "shot", "media": "image/png", "data": "QUJD"}
 TEXT = {"kind": "text", "name": "log.txt", "text": "line 1\nline 2"}
@@ -59,3 +59,11 @@ def test_image_attachment_is_downscaled():
     assert att["size"] == "1568×200"
     assert att["media"] == "image/png"
     assert att["thumb"].startswith("data:image/png;base64,")
+
+
+def test_usd_switches_to_cents_below_ten_cents():
+    from quaero.content import usd
+
+    cases = {0: "$0", 4: "$4", 20: "$20", 0.13: "$0.13", 1.5: "$1.5", 0.1: "$0.1",
+             0.099: "9.9¢", 0.032: "3.2¢", 0.01: "1¢", 0.0042: "0.42¢", 0.001: "0.1¢", 0.000123: "0.012¢"}
+    assert {v: usd(v) for v in cases} == cases

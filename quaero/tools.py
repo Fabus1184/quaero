@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 MAX_OUTPUT = 20_000
 
@@ -27,6 +28,10 @@ class Tool:
 
     def available(self):
         return True
+
+    def location(self):
+        """The program this tool runs, for the Tools menu."""
+        return None
 
     def run(self, args):
         raise NotImplementedError
@@ -48,6 +53,9 @@ class Calculator(Tool):
     def available(self):
         return shutil.which("qalc") is not None
 
+    def location(self):
+        return shutil.which("qalc")
+
     def run(self, args):
         result = subprocess.run(
             ["qalc", "-t", "--", args["expression"]],
@@ -60,13 +68,25 @@ class Python(Tool):
     name = "python"
     description = (
         "Run a Python 3 script and get its stdout/stderr. It runs in a sandbox: no network, "
-        "no access to the user's files, a fresh empty working directory, 20 s time limit. "
-        "Print what you want to see. Use it for computation, data processing or checking "
-        "code, not for anything that needs the internet or the user's files."
+        "no access to the user's files, 20 s time limit. The working directory /work keeps its "
+        "files for the rest of this conversation. To give the user a file, save it there and "
+        "list it in `show`: images (.png, .jpg, .gif, .webp, .svg) appear in the chat, other "
+        "files as a link to them. Don't also embed them in your answer with Markdown image "
+        "syntax; they're shown already. Save images edge to edge: no margin, padding, border "
+        "or background frame around the content (matplotlib: bbox_inches='tight', "
+        "pad_inches=0). Print what you want to see yourself. Use it for computation, "
+        "data processing, charts, generating files or checking code, not for anything that "
+        "needs the internet or the user's files."
     )
     schema = {
         "type": "object",
-        "properties": {"code": {"type": "string", "description": "Python 3 source to run"}},
+        "properties": {
+            "code": {"type": "string", "description": "Python 3 source to run"},
+            "show": {"type": "array", "items": {"type": "string"},
+                     "description": ("Files in /work to show the user after the run, e.g. "
+                                     "[\"chart.png\"]. Only these are shown; leave out drafts and "
+                                     "intermediate files.")},
+        },
         "required": ["code"],
     }
     timeout = 20
@@ -74,8 +94,21 @@ class Python(Tool):
     def available(self):
         return shutil.which("python3") is not None and sandbox_works()
 
+    def location(self):
+        # What runs inside the sandbox, whose PATH is /usr/bin:/bin.
+        path = shutil.which("python3", path="/usr/bin:/bin")
+        return path and f"{path} · sandboxed"
+
+    workspace = None  # this conversation's folder, mounted as /work; set by the app
+
     def run(self, args):
-        cmd = [*sandbox_argv(), "python3", "-I", "-c", args["code"]]
+        if self.workspace:  # created on first use, so chats without Python leave nothing behind
+            try:
+                Path(self.workspace).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                Path(self.workspace).mkdir(mode=0o700, exist_ok=True)
+            except OSError:
+                self.workspace = None  # then a throwaway /tmp, as without a conversation folder
+        cmd = [*sandbox_argv(self.workspace), "python3", "-I", "-c", args["code"]]
         try:
             result = subprocess.run(cmd, capture_output=True, text=True, timeout=self.timeout,
                                     preexec_fn=_limit_resources)
@@ -86,6 +119,11 @@ class Python(Tool):
             out += ("\n" if out else "") + result.stderr
         if result.returncode:
             out += f"\n(exit code {result.returncode})"
+        shown, missing = shown_files(self.workspace, args.get("show"))
+        if shown:
+            out += "\n(Shown to the user: " + ", ".join(p.name for p in shown) + ")"
+        if missing:
+            out += "\n(Not found in /work, so not shown: " + ", ".join(missing) + ")"
         return out.strip() or "(no output)"
 
 
@@ -116,7 +154,7 @@ class WebSearch(Tool):
             body = {"query": query, "type": "auto", "numResults": 5,
                     "contents": {"highlights": {"maxCharacters": 600}}}
         req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={
-            **headers, "Content-Type": "application/json", "User-Agent": "btw-llm"})
+            **headers, "Content-Type": "application/json", "User-Agent": "quaero"})
         with urllib.request.urlopen(req, timeout=self.timeout) as r:
             results = json.load(r).get("results") or []
         return [{"title": x.get("title") or x.get("url", ""), "url": x.get("url", ""),
@@ -159,8 +197,46 @@ def sandbox_works():
     return probe.returncode == 0
 
 
-def sandbox_argv():
-    """bubblewrap: read-only system, private /tmp as home, no network or user files."""
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
+               ".webp": "image/webp", ".svg": "image/svg+xml"}
+MAX_IMAGE_BYTES = 8 << 20
+
+
+def shown_files(folder, names):
+    """The files the model listed to show, resolved inside the conversation folder.
+
+    Returns (existing paths, names that aren't there). Names may be relative or start with
+    /work/; anything outside the folder (../, other absolute paths) counts as not found.
+    """
+    if not folder or not isinstance(names, list):
+        return [], []
+    base = Path(folder).resolve()
+    found, missing = [], []
+    for name in names:
+        if not isinstance(name, str) or not name.strip():
+            continue
+        rel = name.strip().removeprefix("/work/").lstrip("/")
+        path = (base / rel).resolve()
+        if path in found:
+            continue  # listed twice
+        if path.is_relative_to(base) and path.is_file():
+            found.append(path)
+        else:
+            missing.append(name)
+    return found, missing
+
+
+def is_inline_image(path):
+    """Shown in the chat (else offered as a file to save)."""
+    return Path(path).suffix.lower() in IMAGE_TYPES and Path(path).stat().st_size <= MAX_IMAGE_BYTES
+
+
+def sandbox_argv(workdir=None):
+    """bubblewrap: read-only system, private /tmp as home, no network or user files.
+
+    `workdir` (the conversation's folder) is the one writable place that outlives a run,
+    mounted at /work.
+    """
     argv = ["bwrap", "--ro-bind", "/usr", "/usr", "--ro-bind", "/etc", "/etc"]
     for d in ("bin", "sbin", "lib", "lib64", "lib32"):
         path = "/" + d
@@ -169,11 +245,18 @@ def sandbox_argv():
         elif os.path.isdir(path):
             argv += ["--ro-bind", path, path]
     argv += [
-        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--chdir", "/tmp",
+        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--unshare-all", "--die-with-parent", "--new-session",
         "--clearenv", "--setenv", "PATH", "/usr/bin:/bin", "--setenv", "HOME", "/tmp",
-        "--setenv", "LANG", "C.UTF-8",
+        "--setenv", "LANG", "C.UTF-8", "--setenv", "MPLBACKEND", "Agg",
     ]
+    if workdir:
+        # Caches (matplotlib's font list takes seconds to build) live with the conversation too.
+        argv += ["--bind", str(workdir), "/work", "--chdir", "/work",
+                 "--setenv", "XDG_CACHE_HOME", "/work/.cache",
+                 "--setenv", "MPLCONFIGDIR", "/work/.cache/matplotlib"]
+    else:
+        argv += ["--chdir", "/tmp"]
     return argv
 
 
@@ -185,6 +268,11 @@ def _limit_resources():
 
 
 LOCAL_TOOLS = {t.name: t for t in (Calculator(), Python())}
+
+
+def locations():
+    """{tool id: the program it runs} for the local tools that are installed."""
+    return {name: t.location() for name, t in LOCAL_TOOLS.items() if t.available()}
 
 
 def available_ids():
@@ -225,5 +313,7 @@ def mcp_specs(names):
 TOOLS_PROMPT = (
     "\n\nYou have tools. Use them only when they clearly help: web search for current or "
     "niche facts you aren't sure about, the calculator for exact math and conversions, "
-    "Python for real computation. For questions you can answer reliably, answer directly."
+    "Python for real computation and for charts, images or files the user asked for (save "
+    "them in its working directory to attach them). For questions you can answer reliably, "
+    "answer directly."
 )

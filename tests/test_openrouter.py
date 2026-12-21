@@ -1,4 +1,4 @@
-from btw_llm.openrouter import _compact, reasoning_params
+from quaero.openrouter import _compact, reasoning_params
 
 MODEL = {
     "id": "acme/fast-1:free",
@@ -39,3 +39,25 @@ def test_reasoning_params():
     no_none = {"reasoning": {"efforts": ["low", "high"]}}
     assert reasoning_params(no_none, "off") == {"reasoning": {"enabled": False}}
     assert reasoning_params(None, "on") == {"reasoning": {"enabled": True}}
+
+
+def test_describe_error_includes_provider_detail():
+    from quaero.openrouter import describe_error
+
+    err = {"message": "Provider returned error", "code": 400, "metadata": {
+        "raw": '{"status":400,"title":"Bad Request","detail":"DEGRADED function cannot be invoked"}',
+        "provider_name": "Nvidia"}}
+    assert describe_error(err) == "Provider returned error\nNvidia: DEGRADED function cannot be invoked"
+    generic = {"message": "Model call failed", "metadata": {"provider_name": None}}
+    assert describe_error(generic) == "Model call failed"
+    flagged = {"message": "Flagged", "metadata": {"reasons": ["violence"]}}
+    assert describe_error(flagged) == "Flagged\nReasons: violence"
+    plain_raw = {"message": "x", "metadata": {"raw": "upstream timeout"}}
+    assert describe_error(plain_raw) == "x\nProvider: upstream timeout"
+
+
+def test_long_descriptions_are_clipped_visibly():
+    from quaero.openrouter import _clip
+
+    assert _clip("  short  ", 600) == "short"
+    assert _clip("one two three four", 12) == "one two…"

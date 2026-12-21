@@ -1,0 +1,1469 @@
+<!doctype html>
+<html class="dark">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --bg: #1e1e22;
+  --fg: #ececf1;
+  --muted: #8d8d99;
+  --faint: rgba(255,255,255,.06);
+  --line: rgba(255,255,255,.09);
+  --accent: #d9b45a;
+  --sub: #d97757;
+  --code-bg: #141417;
+  --user: #2a2a30;
+  --err: #ff7b72;
+  --link: #6cb6ff;
+  --ok: #3fb950;
+  --api: #8ab4f8;
+  --or: #b392f0;
+}
+.light {
+  --bg: #fafafb;
+  --fg: #1f1f24;
+  --muted: #6e6e7a;
+  --faint: rgba(0,0,0,.04);
+  --line: rgba(0,0,0,.09);
+  --accent: #8a6a12;
+  --sub: #c15f3c;
+  --code-bg: #f3f3f5;
+  --user: #eeeef1;
+  --err: #cf222e;
+  --link: #0969da;
+  --ok: #1a7f37;
+  --api: #1a5fb4;
+  --or: #7d3ec0;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%;
+  background: var(--bg); color: var(--fg);
+  font: 15px/1.6 "Inter", "Cantarell", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* ---- input */
+#bar {
+  display: flex; align-items: flex-start; gap: 12px; position: relative; z-index: 5;
+  padding: 16px 18px 14px;
+  border-bottom: 1px solid var(--line);
+}
+#spark {
+  width: 22px; height: 22px; margin-top: 3px; flex: none;
+  color: var(--accent);
+}
+#spark.busy { animation: spin 1.4s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#q {
+  width: 100%; resize: none; border: 0; outline: 0; background: transparent;
+  color: var(--fg); font: inherit; font-size: 19px; line-height: 1.45;
+  max-height: 180px; padding: 0; caret-color: var(--accent);
+}
+#q::placeholder { color: var(--muted); }
+#compose { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.atts { display: flex; flex-wrap: wrap; gap: 8px; }
+.atts:empty { display: none; }
+.att {
+  position: relative; display: flex; align-items: center; gap: 8px; max-width: 260px;
+  height: 52px; padding: 0 10px 0 0; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--faint); overflow: hidden; font-size: 12px; color: var(--muted);
+}
+.att img { height: 100%; width: auto; max-width: 120px; object-fit: cover; display: block; }
+.att.text { padding-left: 10px; }
+.att .ico { flex: none; width: 28px; height: 32px; border-radius: 5px; display: grid; place-items: center;
+  background: var(--code-bg); border: 1px solid var(--line); font: 600 9px/1 "JetBrains Mono", monospace; color: var(--accent); }
+.att .att-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.att .att-info b { color: var(--fg); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att .att-info span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.att .x {
+  position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%;
+  border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 12px; line-height: 18px; padding: 0;
+  cursor: pointer; opacity: 0; transition: opacity .12s;
+}
+.att:hover .x { opacity: 1; }
+.att.img { padding: 0; }
+.att.img .att-info { display: none; }
+.ask-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ask-wrap .atts { margin-top: 2px; }
+
+/* ---- transcript */
+#log { flex: 1; overflow-y: auto; padding: 6px 22px 18px; scroll-behavior: smooth; }
+#log::-webkit-scrollbar { width: 10px; }
+#log::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 3px solid var(--bg); }
+.turn { padding-top: 14px; }
+.turn + .turn { border-top: 1px solid var(--line); margin-top: 14px; }
+.ask {
+  display: inline-block; max-width: 100%;
+  background: var(--user); border-radius: 12px; padding: 6px 12px;
+  color: var(--fg); white-space: pre-wrap; word-wrap: break-word;
+  font-weight: 500;
+}
+.answer { margin-top: 10px; overflow-wrap: anywhere; }
+.answer > :first-child { margin-top: 0; }
+.answer > :last-child { margin-bottom: 0; }
+.answer p, .answer ul, .answer ol, .answer table, .answer blockquote { margin: 0 0 .75em; }
+.answer ul, .answer ol { padding-left: 1.4em; }
+.answer li { margin: .15em 0; }
+.answer h1, .answer h2, .answer h3, .answer h4 { line-height: 1.3; margin: 1em 0 .45em; }
+.answer h1 { font-size: 1.3em; } .answer h2 { font-size: 1.18em; } .answer h3 { font-size: 1.05em; }
+a, .answer a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.answer a:hover { text-decoration: underline; }
+.answer blockquote { border-left: 3px solid var(--line); padding-left: 12px; color: var(--muted); }
+.answer hr { border: 0; border-top: 1px solid var(--line); margin: 1em 0; }
+.answer table { border-collapse: collapse; font-size: .93em; display: block; overflow-x: auto; }
+.answer th, .answer td { border: 1px solid var(--line); padding: 5px 10px; text-align: left; }
+.answer th { background: var(--faint); }
+/* math (MathML from TeX): a real math font, display formulas centered and scrollable if wide */
+/* DejaVu's math font has the weight and x-height of the text around it; Latin Modern looks faint on dark */
+.answer math { font-family: "DejaVu Math TeX Gyre", "Cambria Math", "STIX Two Math", "Latin Modern Math", math; font-size: 1.02em; }
+.answer .math-display { margin: .2em 0 .9em; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.answer .math-display { text-align: center; }
+.answer .math-display math { display: block; margin: 0 auto; }
+.answer .math-src { color: var(--err); }
+.answer code {
+  font: .88em/1.5 "JetBrains Mono", "Fira Code", "Source Code Pro", ui-monospace, monospace;
+  background: var(--faint); border-radius: 5px; padding: .12em .38em;
+}
+.code {
+  margin: 0 0 .85em; border-radius: 10px; overflow: hidden;
+  background: var(--code-bg); border: 1px solid var(--line);
+}
+.code-h {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 4px 6px 4px 12px; font-size: 12px; color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.code pre { margin: 0; padding: 12px 14px; overflow-x: auto; background: transparent !important; }
+.code pre code { background: none; padding: 0; font-size: 13.5px; }
+.copy {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+  padding: 3px 8px; border-radius: 6px; cursor: pointer;
+}
+.copy:hover { background: var(--faint); color: var(--fg); }
+.copy.icon { display: inline-grid; place-items: center; width: 26px; height: 24px; padding: 0; }
+/* under an answer, the icon lines up with the text above instead of its button's padding */
+.turn > .tools { margin-left: -6px; }
+.copy.icon svg { width: 14px; height: 14px; }
+.copy.ok { color: var(--accent); }
+.tools { margin-top: 8px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.turn:hover .tools, .turn.last .tools { opacity: 1; }
+/* While streaming only the meta line shows (latency so far); Copy comes when the answer is done. */
+.turn.streaming .tools { opacity: 1; }
+.turn.streaming .tools .copy { display: none; }
+.err {
+  margin-top: 10px; padding: 8px 12px; border-radius: 8px; white-space: pre-wrap;
+  color: var(--err); background: color-mix(in srgb, var(--err) 10%, transparent);
+  font-size: 13.5px;
+}
+.cursor::after {
+  content: ""; display: inline-block; width: 7px; height: 1.05em; margin-left: 2px;
+  vertical-align: text-bottom; background: var(--accent); border-radius: 2px;
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+.thinking { color: var(--muted); font-style: italic; }
+
+#empty {
+  height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: var(--muted); font-size: 13px; gap: 10px; text-align: center;
+}
+#empty .keys { display: grid; grid-template-columns: auto auto; gap: 6px 14px; text-align: left; }
+kbd {
+  font: 11.5px "Inter", system-ui, sans-serif; color: var(--fg);
+  border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px;
+  padding: 1px 6px; background: var(--faint);
+}
+
+/* ---- footer: tools only */
+#foot { display: flex; align-items: center; gap: 8px; padding: 8px 14px 10px; font-size: 12px; color: var(--muted); }
+#foot-left { display: flex; gap: 8px; align-items: center; min-width: 0; flex: 1; }
+/* One quiet shape for everything clickable in the footer and the picker. */
+.chip {
+  border: 0; background: var(--faint); color: var(--muted);
+  border-radius: 99px; padding: 4px 11px; font: inherit; font-size: 12px; line-height: 1.5;
+  cursor: pointer; white-space: nowrap;
+}
+.chip:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.chip.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.chip[hidden] { display: none; }
+.warn-t { color: var(--err); }
+
+/* ---- model picker, top right: the one place that shows provider · model · reasoning · price */
+#picker { position: relative; flex: none; margin-top: 1px; max-width: 46%; }
+#model { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; color: var(--fg); padding: 4px 10px 4px 9px; }
+#model > span { overflow: hidden; text-overflow: ellipsis; }
+#model > span:empty:not(.pm) { display: none; }
+#model .m { font-weight: 600; }
+#model .e, #model .pr { color: var(--muted); font-variant-numeric: tabular-nums; }
+#model .e::before, #model .pr::before { content: "· "; font-weight: 400; }
+#model[aria-expanded="true"] { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+#model svg { flex: none; width: 10px; height: 10px; opacity: .65; transition: transform .15s; }
+#model[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* provider mark: one hue per way of reaching a model */
+.pm { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--pc, var(--muted)); }
+.p-sub { --pc: var(--sub); } .p-api { --pc: var(--api); } .p-or { --pc: var(--or); }
+/* The picker and its button take the color of the provider in view. */
+#model[data-prov="sub"], #menu[data-prov="sub"] { --accent: var(--sub); }
+#model[data-prov="api"], #menu[data-prov="api"] { --accent: var(--api); }
+#model[data-prov="or"], #menu[data-prov="or"] { --accent: var(--or); }
+#menu {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 560px;
+  max-height: calc(100vh - 84px); display: flex; flex-direction: column;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.2);
+  opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity .12s, transform .12s; z-index: 10; overflow: hidden;
+}
+#menu.open { opacity: 1; transform: none; pointer-events: auto; }
+/* one tab per provider: its name and a status dot */
+#prov-tabs { display: flex; gap: 2px; align-items: center; padding: 8px 8px 4px; }
+.ptab {
+  display: flex; align-items: center; gap: 7px; min-width: 0;
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+  padding: 7px 12px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+}
+.ptab:hover { color: var(--fg); }
+.ptab.on { color: var(--pc); background: var(--faint); }
+/* status: green = works, hollow = not set up, red = broken */
+.dot { flex: none; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.dot.ok { background: var(--ok); border-color: var(--ok); }
+.dot.bad { border-color: var(--err); background: var(--err); }
+/* table header: column labels; the Model label is a search field, Price and Speed sort on click */
+#thead {
+  display: grid; grid-template-columns: 18px 16px minmax(0, 1fr) 96px 52px 52px; gap: 0 12px; align-items: center;
+  padding: 4px 22px 5px 14px; border-bottom: 1px solid var(--line); color: var(--muted);
+}
+/* rank: the narrowest, quietest column, flush against the radio */
+#menu .num.rank, .th.rank { font-size: 10.5px; color: var(--muted); opacity: .7; margin-right: -8px; }
+/* The rank sits in the rows' left padding instead of pushing the table right. */
+#menu[data-prov="or"] li.opt { padding-left: 0; }
+#menu[data-prov="or"] #thead { padding-left: 6px; }
+.th.rank:hover, .th.rank.on { opacity: 1; }
+/* The sort arrow sits inside this narrow header, not past it where the search glyph is. */
+.th.rank .arr { position: static; margin-left: 1px; }
+/* Only OpenRouter ranks its models; the other tabs drop the column. */
+#menu:not([data-prov="or"]) .rank { display: none; }
+#menu:not([data-prov="or"]) #thead, #menu:not([data-prov="or"]) li.opt {
+  grid-template-columns: 16px minmax(0, 1fr) 96px 52px 52px;
+}
+#thead .glyph { width: 16px; height: 16px; display: grid; place-items: center; }
+#thead .glyph svg { width: 12px; height: 12px; }
+#thead:focus-within .glyph { color: var(--fg); }
+#or-q {
+  min-width: 0; border: 0; background: transparent; color: var(--fg); padding: 3px 0;
+  font: inherit; font-size: 12px; outline: 0; caret-color: var(--accent);
+}
+#or-q::placeholder { color: var(--muted); font-size: 11.5px; }
+.th {
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px;
+  padding: 3px 0; cursor: pointer; white-space: nowrap; justify-self: end; font-variant-numeric: tabular-nums;
+}
+.th:hover, .th.on { color: var(--fg); }
+.th { position: relative; }
+/* The sort arrow hangs outside the label so headers stay flush with their column. */
+.th .arr { position: absolute; left: 100%; margin-left: 2px; }
+#model-list { list-style: none; margin: 0; padding: 4px 6px 8px; overflow-y: auto; scrollbar-gutter: stable; flex: 1; min-height: 0; }
+#model-list::-webkit-scrollbar { width: 8px; }
+#model-list::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+#menu li.opt {
+  display: grid; grid-template-columns: 18px 16px minmax(0, 1fr) 96px 52px 52px; gap: 0 12px; align-items: center;
+  padding: 5px 8px; border-radius: 8px; cursor: pointer; scroll-margin-top: 4px;
+}
+#menu li.opt.active { background: var(--faint); }
+#menu .radio {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 1.5px solid var(--muted); display: grid; place-items: center;
+}
+#menu li[aria-selected="true"] .radio { border-color: var(--accent); }
+#menu li[aria-selected="true"] .radio::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+}
+#menu .txt { display: flex; flex-direction: column; min-width: 0; }
+#menu .name { font-size: 13px; font-weight: 600; color: var(--fg); line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tip {
+  position: fixed; z-index: 30; max-width: 300px; padding: 7px 10px; border-radius: 8px;
+  background: var(--user); color: var(--fg); font-size: 12px; line-height: 1.45;
+  box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .1s;
+}
+#tip.on { opacity: 1; }
+#tip code { display: block; font: 11.5px "JetBrains Mono", ui-monospace, monospace; color: var(--fg); }
+#tip p { margin: 6px 0 0; color: var(--muted); }
+#tip p:empty { display: none; }
+#tip p.hint { margin: 0; color: var(--fg); white-space: pre-line; }
+.meta .info { display: inline-grid; vertical-align: -2px; margin-left: 6px; color: var(--muted); cursor: help; }
+.meta .info svg { width: 12px; height: 12px; }
+.meta .info:hover { color: var(--fg); }
+#menu .num { text-align: right; font-size: 12px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#menu .num.spd, #menu .num.dim { color: var(--muted); }
+#menu .note { padding: 8px 10px 12px; font-size: 12px; color: var(--muted); }
+/* the provider's key, as a quiet last line of its list */
+.keybtn {
+  margin-left: auto; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--muted); cursor: pointer;
+}
+.keybtn:hover, .keybtn.on { color: var(--fg); background: var(--faint); }
+.keybtn svg { width: 15px; height: 15px; }
+/* a search that found nothing here but something in another tab */
+#menu li.more {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px;
+  font-size: 12px; color: var(--muted); cursor: pointer;
+}
+#menu li.more:hover { background: var(--faint); color: var(--fg); }
+#menu li.more .go { margin-left: auto; }
+/* reasoning is a setting of the selected model: a chip row inside its own entry */
+#menu .effort { grid-column: -5 / -1; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 3px 0 2px; }
+#menu .effort .lbl { font-size: 11.5px; color: var(--muted); margin-right: 3px; }
+#menu .effort .chip { padding: 1px 8px; font-size: 11.5px; }
+#menu .effort .none { font-size: 11.5px; color: var(--muted); }
+#keypop {
+  position: absolute; top: 46px; right: 8px; z-index: 25; width: 320px; padding: 8px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 7px; font-size: 12px;
+}
+#keypop[hidden] { display: none; }
+#keypop .keyrow .chip { padding: 3px 10px; }
+#keypop .chip.icon { display: grid; place-items: center; padding: 0; width: 28px; height: 26px; }
+#keypop .chip.icon svg { width: 14px; height: 14px; }
+#keypop .chip.icon:hover { color: var(--err); }
+#keypop .err-t { color: var(--err); }
+#keypop .url { align-self: flex-start; font-size: 11px; }
+#menu li.setup a { color: var(--link); }
+#menu li.setup button {
+  border: 0; background: none; padding: 0; font: inherit; color: var(--fg); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 2px;
+}
+#menu li.setup { display: flex; gap: 10px; align-items: baseline; padding: 12px 8px 10px 36px; font-size: 12px; color: var(--muted); }
+#menu li.setup .warn-t { color: var(--err); }
+.meta { font-size: 11.5px; color: var(--muted); align-self: center; margin-left: 6px; }
+.meta .fallback { color: var(--fg); font-weight: 500; margin-right: 8px; }
+
+/* ---- tool calls inside answers */
+.tool {
+  margin: 0 0 .75em; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--faint); font-size: 13px; overflow: hidden;
+}
+.tool > summary, .tool .tool-head {
+  display: flex; align-items: center; gap: 8px; padding: 6px 11px; cursor: default;
+  list-style: none; color: var(--muted); min-width: 0;
+}
+.tool > summary { cursor: pointer; }
+.tool > summary::-webkit-details-marker { display: none; }
+.tool > summary::after { content: "›"; margin-left: auto; transition: transform .15s; opacity: .7; }
+.tool[open] > summary::after { transform: rotate(90deg); }
+.tool .ti { flex: none; }
+.tool .tl { flex: none; color: var(--fg); font-weight: 600; }
+.tool .td { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool .td code { font-size: 12px; }
+.tool .td .result { color: var(--fg); }
+.tool .muted { color: var(--muted); }
+.tool.error .tl { color: var(--err); }
+.tool-body { padding: 4px 11px 10px; border-top: 1px solid var(--line); }
+.tool-body .code { margin: 8px 0 0; }
+.tool-body .out {
+  margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--code-bg);
+  font: 12.5px/1.5 "JetBrains Mono", ui-monospace, monospace; white-space: pre-wrap;
+  max-height: 260px; overflow: auto;
+}
+/* files the model showed, as code-style blocks: header bar (name, size, actions) + image body */
+.tool-files { display: flex; flex-direction: column; }  /* full width, like code blocks */
+.code.file { max-width: 100%; }
+.code.file.image { align-self: flex-start; }  /* image cards hug the image; other files stay full width */
+.code.file:not(.image) .code-h { border-bottom: 0; }
+.code.file .fname { font: 12px "JetBrains Mono", ui-monospace, monospace; color: var(--fg); }
+.code.file .fname small { color: var(--muted); font-size: 11px; margin-left: 6px; }
+.code-h .acts { display: flex; gap: 2px; }
+.file-body { padding: 10px; display: flex; justify-content: center; }
+.file-body.svg { background: #fff; }  /* SVGs are often transparent and drawn for a white page */
+.file-body img { display: block; max-width: 100%; max-height: 420px; cursor: zoom-in; }
+/* image viewer: fits the window, wheel zooms at the pointer, drag pans */
+#viewer {
+  position: fixed; inset: 0; z-index: 50; display: none; overflow: hidden; cursor: zoom-out;
+  background: transparent; transition: background .18s;
+}
+#viewer.open { display: block; }
+#viewer.shown { background: color-mix(in srgb, var(--bg) 88%, black); }
+#viewer img {
+  position: absolute; max-width: none; background: #fff; user-select: none; cursor: zoom-in;
+  transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease;
+}
+#viewer.still img, #viewer.following img { transition: none; }  /* following the mouse: no lag */
+#viewer.zoomed img { cursor: zoom-out; }
+@media (prefers-reduced-motion: reduce) { #viewer, #viewer img { transition: none; } }
+.tool .sources { margin: 6px 0 0; padding-left: 18px; }
+.tool .sources li { margin: 2px 0; }
+.tool .sources .host { color: var(--muted); font-size: 11.5px; margin-left: 4px; }
+.spin {
+  flex: none; width: 11px; height: 11px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite;
+}
+
+/* ---- tool toggles in the footer */
+#tools-wrap { position: relative; }
+#tools-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; max-width: 380px;
+  color: var(--fg); overflow: hidden; text-overflow: ellipsis;
+}
+#tools-btn .lbl { color: var(--muted); }
+#tools-btn.none { color: var(--muted); }
+#tools-btn[aria-expanded="true"] { color: var(--fg); background: color-mix(in srgb, var(--fg) 9%, transparent); }
+#tools-btn .n { font-variant-numeric: tabular-nums; }
+#tools-menu {
+  position: absolute; bottom: calc(100% + 8px); left: 0; width: 360px; padding: 6px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.2);
+  opacity: 0; transform: translateY(4px); pointer-events: none;
+  transition: opacity .12s, transform .12s; z-index: 10;
+}
+#tools-menu.open { opacity: 1; transform: none; pointer-events: auto; }
+#tools-menu .warn { padding: 6px 8px 4px; font-size: 12px; color: var(--err); }
+.tool-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center;
+  padding: 8px; border-radius: 9px; cursor: pointer;
+}
+.tool-row:hover { background: var(--faint); }
+.tool-row .nm { font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.tool-row .pr { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.switch {
+  width: 30px; height: 18px; border-radius: 99px;
+  background: var(--line); position: relative; transition: background .15s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+.tool-row.on .switch { background: var(--accent); }
+.tool-row.on .switch::after { transform: translateX(12px); }
+#tools-menu.unsupported .tool-row { opacity: .5; }
+.tool-opts { margin: -2px 8px 6px 8px; display: flex; flex-direction: column; gap: 7px; font-size: 12px; }
+.tool-opts .lbl { color: var(--muted); font-size: 11px; font-weight: 600; margin-bottom: -3px; }
+.opt-row { display: grid; grid-template-columns: 78px 1fr; gap: 8px; align-items: center; }
+.opt-row .lbl { margin: 0; }
+.dd { position: relative; min-width: 0; }
+.dd-btn {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0;
+  border: 0; background: var(--faint); color: var(--fg);
+  border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 12px; cursor: pointer; text-align: left;
+}
+.dd-btn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-btn svg { flex: none; width: 9px; height: 9px; opacity: .6; transition: transform .15s; }
+.dd.open .dd-btn, .dd-btn:hover { background: color-mix(in srgb, var(--fg) 9%, transparent); }
+.dd.open .dd-btn svg { transform: rotate(180deg); }
+.dd-list {
+  display: none; position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 20;
+  margin: 0; padding: 4px; list-style: none; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+}
+.dd.open .dd-list { display: block; }
+.dd-list li {
+  display: flex; justify-content: space-between; gap: 10px; padding: 5px 8px;
+  border-radius: 6px; font-size: 12px; color: var(--fg); cursor: pointer;
+}
+.dd-list li:hover { background: var(--faint); }
+.dd-list li small { color: var(--muted); }
+.dd-list li::before { content: ""; flex: none; width: 12px; color: var(--muted); margin-right: -4px; }
+.dd-list li.sel::before { content: "✓"; }
+.dd-list li span { flex: 1; }
+.dd-list li.sel { font-weight: 600; }
+.keyrow { display: flex; gap: 6px; align-items: center; }
+.keyrow a { margin-left: 4px; font-size: 11.5px; }
+.keyrow input {
+  flex: 1; min-width: 0; border: 0; background: var(--faint); color: var(--fg);
+  border-radius: 7px; padding: 5px 9px; font: inherit; font-size: 12px; outline: 0;
+}
+.keyrow input:focus { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.tool-opts .hint { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+.tool-opts .ok { color: var(--fg); }
+.tool-opts .url { font-size: 11px; }
+#stop { display: none; }
+#foot-left { display: flex; gap: 10px; align-items: center; }
+.busy-ui #stop { display: inline-block; }
+
+/*PYGMENTS*/
+</style>
+</head>
+<body>
+<div id="viewer" aria-label="Image viewer"><img alt=""></div>
+<div id="app">
+  <div id="bar">
+    <svg id="spark" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z"/>
+      <circle cx="19" cy="19" r="1.6"/><circle cx="5" cy="19.5" r="1.1"/>
+    </svg>
+    <div id="compose">
+      <textarea id="q" rows="1" placeholder="Ask anything…" spellcheck="false" autofocus></textarea>
+      <div class="atts" id="atts"></div>
+    </div>
+    <div id="picker">
+      <button id="model" class="chip" title="Choose provider and model" aria-haspopup="listbox" aria-expanded="false">
+        <span class="pm p-sub"></span><span class="m">Claude Haiku</span><span class="e"></span><span class="pr"></span>
+        <svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg>
+      </button>
+      <div id="menu" role="listbox" aria-label="Model">
+        <div id="prov-tabs" role="tablist"></div>
+        <div id="keypop" hidden></div>
+        <div id="thead">
+          <button class="th rank" data-sort="rank" title="Weekly usage rank on OpenRouter"><span class="lbl">#</span><span class="arr"></span></button>
+          <span class="glyph" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="5.2" cy="5.2" r="3.6"/><path d="m8 8 3 3"/></svg></span>
+          <input id="or-q" placeholder="Model" spellcheck="false" autocomplete="off" aria-label="Search models">
+          <button class="th" data-sort="price" title="$ per 1M tokens, input/output. Click: cheapest, priciest"><span class="lbl">$/1Mtok in/out</span><span class="arr"></span></button>
+          <button class="th" data-sort="latency" title="Seconds to the first token. Click: quickest, slowest"><span class="lbl">TTFT</span><span class="arr"></span></button>
+          <button class="th" data-sort="speed" title="Tokens per second while answering. Click: fastest, slowest"><span class="lbl">tok/s</span><span class="arr"></span></button>
+        </div>
+        <ul id="model-list"></ul>
+      </div>
+    </div>
+  </div>
+  <div id="log">
+    <div id="empty">
+      <div class="keys">
+        <kbd>Enter</kbd><span>send · <kbd>Shift</kbd>+<kbd>Enter</kbd> newline</span>
+        <kbd>Esc</kbd><span>close (clears the chat)</span>
+        <kbd>Ctrl</kbd><span><kbd>V</kbd> images, files &amp; long text attach</span>
+        <kbd>Ctrl</kbd><span><kbd>N</kbd> new chat</span>
+        <kbd>Ctrl</kbd><span><kbd>Shift</kbd>+<kbd>C</kbd> copy last answer</span>
+      </div>
+    </div>
+  </div>
+  <div id="foot">
+    <div id="foot-left"><div id="tools-wrap">
+      <button id="tools-btn" class="chip" title="Tools the model may use" aria-haspopup="true" aria-expanded="false"><span class="lbl">Tools</span></button>
+      <div id="tools-menu"></div>
+    </div><button id="stop" class="copy" title="Stop generating">■ Stop</button></div>
+  </div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const q = $("#q"), log = $("#log");
+const post = m => window.webkit.messageHandlers.ql.postMessage(JSON.stringify(m));
+let busy = false, stick = true;
+const emptyTpl = $("#empty")?.cloneNode(true);
+
+function autosize() {
+  q.style.height = "auto";
+  q.style.height = q.scrollHeight + "px";
+  // Past max-height the box scrolls; keep the line being typed in view.
+  if (q.selectionEnd === q.value.length) q.scrollTop = q.scrollHeight;
+}
+q.addEventListener("input", autosize);
+log.addEventListener("scroll", () => {
+  stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+});
+function scrollDown(force) { if (force || stick) { log.style.scrollBehavior = "auto"; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = ""; } }
+
+function focusInput() { q.focus(); q.select(); }
+function setTheme(dark) { document.documentElement.className = dark ? "dark" : "light"; }
+// State pushed from Python (setStatus / setCatalog / setApiCatalog / setStats).
+let subModels = [], catalog = [], byId = {}, apiModels = [], apiById = {}, recent = [], speed = {}, stats = {};
+let hasClaude = true, providers = {sub: {}, api: {}, or: {}};
+let efforts = {}, claudeEfforts = [], toolState = {available: [], enabled: [], supported: true};
+// Recently used OpenRouter models as of opening the picker; picking one doesn't reorder the list.
+let shownRecent = [];
+let current = "", active = -1, opts = [], sortBy = null, tab = "sub", editingKey = "";
+const menu = $("#menu"), pill = $("#model"), orQ = $("#or-q"), list = $("#model-list");
+
+// The three ways to reach a model. "tag" is the short label on the pill and in sections.
+const PROVIDERS = {
+  sub: {name: "Claude subscription"},
+  api: {name: "Claude API", key: "https://platform.claude.com/settings/keys", hint: "sk-ant-…"},
+  or: {name: "OpenRouter", key: "https://openrouter.ai/keys", hint: "sk-or-…"},
+};
+const TABS = ["sub", "api", "or"];
+const provOf = ref => ({claude: "sub", api: "api", or: "or"})[ref.slice(0, ref.indexOf(":"))] || "sub";
+// [input, output] per 1M tokens, formatted; "–" when the subscription covers it.
+function priceCells(ref) {
+  const p = provOf(ref), m = p === "api" ? apiById[ref.slice(4)] : p === "or" ? byId[ref.slice(3)] : null;
+  if (p === "sub" || !m) return ["–", "–"];
+  if (m.in == null) return m.free ? ["$0", "$0"] : ["–", "–"];
+  return usdPair(m.in, m.out);
+}
+function priceOf(ref) {
+  const p = provOf(ref), m = p === "api" ? apiById[ref.slice(4)] : p === "or" ? byId[ref.slice(3)] : null;
+  if (p === "sub") return "–";
+  if (!m) return "";
+  // A free model is just priced at 0; a ":free" variant without prices counts as 0 too.
+  if (m.in == null) return m.free ? "$0 / $0" : "–";
+  return usdPair(m.in, m.out).join(" / ");
+}
+
+function setStatus(model, isBusy, info) {
+  busy = isBusy; current = model;
+  if (info) ({claude: subModels, recent, speed, hasClaude, providers, effort: efforts, claudeEfforts, tools: toolState} = info);
+  renderTools();
+  updatePill();
+  $("#spark").classList.toggle("busy", busy);
+  document.body.classList.toggle("busy-ui", busy);
+  renderMenu();
+}
+// [name, hover detail]
+const TOOL_INFO = {
+  web: ["Web search", "Looks up current or niche facts"],
+  calculator: ["Calculator", "Exact math, units and currency (qalc)"],
+  python: ["Python", "Sandboxed: no network, no access to your files"],
+};
+const toolsMenu = $("#tools-menu"), toolsBtn = $("#tools-btn");
+const toolsOpen = () => toolsMenu.classList.contains("open");
+function renderTools() {
+  const enabled = toolState.available.filter(id => toolState.enabled.includes(id));
+  // The footer chip: how many tools the model may use ("–" when it can't use any).
+  toolsBtn.innerHTML = '<span class="lbl">Tools</span><span class="n"></span>';
+  toolsBtn.classList.toggle("none", !enabled.length || !toolState.supported);
+  toolsBtn.querySelector(".n").textContent = toolState.supported ? enabled.length : "–";
+  toolsMenu.classList.toggle("unsupported", !toolState.supported);
+  toolsMenu.innerHTML = "";
+  if (!toolState.supported) toolsMenu.insertAdjacentHTML("beforeend", '<div class="warn">Not supported by this model</div>');
+  for (const id of toolState.available) {
+    const [name, detail] = TOOL_INFO[id] || [id, ""];
+    const row = document.createElement("div");
+    row.className = "tool-row" + (toolState.enabled.includes(id) ? " on" : "");
+    row.dataset.tool = id;
+    row.innerHTML = '<span class="nm"></span><span class="pr"></span><span class="switch"></span>';
+    row.querySelector(".nm").textContent = name;
+    // Same price column as the model picker: "–" when it costs nothing extra.
+    const pr = row.querySelector(".pr");
+    pr.textContent = (toolState.paths || {})[id] || "–";
+    row.title = detail;
+    if (id === "web" && toolState.webCost) {
+      // Who searches, and what each search costs on top of the model.
+      const [label, why] = toolState.webCost;
+      const who = current.startsWith("claude:") ? "Claude Code" : current.startsWith("api:") ? "Anthropic"
+        : ({openrouter: "OpenRouter", tavily: "Tavily", exa: "Exa"})[toolState.web?.provider] || "OpenRouter";
+      const cost = label === "off" ? "needs key" : label === "$" ? "paid" : label === "free" ? "free" : label;
+      pr.textContent = cost ? `${who} · ${cost}` : who;
+      pr.classList.toggle("warn-t", label === "off");
+      row.title = `${detail}. ${why}`;
+    }
+    toolsMenu.append(row);
+    // Where and how to search only matters for OpenRouter models; Claude searches on its own.
+    if (id === "web" && toolState.web && current.startsWith("or:")) toolsMenu.append(webOptions(toolState.web));
+  }
+}
+const SEARCH_LINKS = {tavily: "https://app.tavily.com", exa: "https://dashboard.exa.ai"};
+function webOptions(w) {
+  const box = document.createElement("div");
+  box.className = "tool-opts";
+  // options: [value, label, note]
+  const dropdown = (label, kind, options, value) => {
+    const row = document.createElement("div");
+    row.className = "opt-row";
+    row.innerHTML = '<span class="lbl"></span><div class="dd"><button class="dd-btn"><span></span>' +
+      '<svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" ' +
+      'stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button><ul class="dd-list"></ul></div>';
+    row.querySelector(".lbl").textContent = label;
+    const dd = row.querySelector(".dd"), list = row.querySelector(".dd-list");
+    dd.dataset.webSelect = kind;
+    const current = options.find(o => o[0] === value) || options[0];
+    row.querySelector(".dd-btn span").textContent = current[1] + (current[2] ? ` · ${current[2]}` : "");
+    for (const [v, text, note] of options) {
+      const li = document.createElement("li");
+      li.dataset.value = v;
+      li.className = v === value ? "sel" : "";
+      li.innerHTML = "<span></span><small></small>";
+      li.querySelector("span").textContent = text;
+      li.querySelector("small").textContent = note || "";
+      list.append(li);
+    }
+    box.append(row);
+  };
+  dropdown("Search with", "provider", [
+    ["openrouter", "OpenRouter", ""],
+    ["tavily", "Tavily", w.keys.tavily ? "free" : "needs key"],
+    ["exa", "Exa", w.keys.exa ? "free" : "needs key"],
+  ], w.provider);
+  if (w.provider === "openrouter") {
+    dropdown("Engine", "engine",
+             w.engines.map(e => [e.id, e.label, e.price ? `${usd(e.price)}/search` : ""]), w.engine);
+  } else {
+    const p = w.provider, name = p[0].toUpperCase() + p.slice(1);
+    const row = document.createElement("div"); row.className = "keyrow";
+    row.innerHTML = '<input type="password" spellcheck="false" autocomplete="off"><button class="chip"></button>';
+    row.querySelector("input").placeholder = `${name} key`;
+    row.querySelector("button").dataset.saveKey = p;
+    row.querySelector("button").textContent = w.keys[p] ? "Replace" : "Save";
+    box.append(row);
+    const url = document.createElement("a");
+    url.href = SEARCH_LINKS[p]; url.className = "url"; url.textContent = SEARCH_LINKS[p];
+    box.append(url);
+  }
+  return box;
+}
+function setToolsOpen(open) {
+  toolsMenu.classList.toggle("open", open);
+  toolsBtn.setAttribute("aria-expanded", open);
+  if (!open) q.focus();
+}
+
+function setCatalog(models) {
+  catalog = models; byId = Object.fromEntries(models.map(m => [m.id, m]));
+  updatePill();
+  renderMenu();
+}
+function setApiCatalog(models) {
+  apiModels = models; apiById = Object.fromEntries(models.map(m => [m.id, m]));
+  updatePill();
+  renderMenu();
+}
+function setStats(s) { Object.assign(stats, s); renderMenu(); }
+
+const shortName = n => n.replace(/^[^:]+:\s*/, "");
+
+// ---- reasoning levels
+const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+const levelName = l => ({"": "Default", off: "Off", on: "On", none: "Off", xhigh: "XHigh"}[l] ?? l[0].toUpperCase() + l.slice(1));
+function effortOptions(ref) {
+  if (ref.startsWith("claude:")) {
+    const m = subModels.find(x => x.id === ref.slice(7));
+    if (m && m.efforts && !m.efforts.length) return {opts: [], note: "No reasoning levels for this model."};
+    return {opts: ["", ...(m?.efforts || claudeEfforts)], def: m?.default_effort};
+  }
+  if (ref.startsWith("api:")) {
+    const m = apiById[ref.slice(4)];
+    if (!m) return {opts: []};
+    return m.efforts.length ? {opts: ["", ...m.efforts], def: m.default_effort}
+      : {opts: [], note: "No reasoning levels for this model."};
+  }
+  const m = byId[ref.slice(3)];
+  const r = m && m.reasoning;
+  if (!r) return {opts: [], note: m ? "This model doesn't reason." : ""};
+  if (r.efforts.length) {
+    const lv = LEVELS.filter(l => r.efforts.includes(l)).map(l => l === "none" ? "off" : l);
+    return {opts: ["", ...lv], def: r.default};
+  }
+  if (!r.mandatory) return {opts: ["", "off", "on"]};
+  return {opts: [], note: "Always on, no levels."};
+}
+function updatePill() {
+  const p = provOf(current), e = efforts[current], [sc, st] = tabStatus(p);
+  pill.querySelector(".pm").className = "pm p-" + p;
+  pill.dataset.prov = p;
+  pill.querySelector(".m").textContent = modelLabel(current);
+  // An unset level shows what the model actually uses by default, when that's known.
+  const {opts: levels, def} = effortOptions(current);
+  pill.querySelector(".e").textContent = e ? levelName(e) : !levels.length ? "" : def ? levelName(def) : "Default";
+  const pr = pill.querySelector(".pr"), broken = !isConnected(p) || sc === "bad";
+  pr.textContent = broken ? st : p === "sub" ? "" : priceOf(current);
+  pr.classList.toggle("warn-t", broken);
+  pill.title = `${PROVIDERS[p].name} · ${st} · $ per 1M tokens, in / out`;
+}
+// Reasoning chips live inside the selected model's own row.
+function renderEffort() {
+  list.querySelector(".effort")?.remove();
+  const host = list.querySelector('li.opt[aria-selected="true"]'); if (!host) return;
+  const {opts, note, def} = effortOptions(current);
+  const cur = efforts[current] || "";
+  const row = document.createElement("span");
+  row.className = "effort";
+  row.innerHTML = '<span class="lbl">Reasoning</span>';
+  if (!opts.length) row.insertAdjacentHTML("beforeend", `<span class="none">${note || ""}</span>`);
+  for (const o of opts) {
+    const b = document.createElement("button");
+    b.className = "chip" + (o === cur ? " on" : "");
+    b.dataset.effort = o;
+    b.textContent = o === "" && def ? `Default (${levelName(def)})` : levelName(o);
+    row.append(b);
+  }
+  host.append(row);
+}
+list.addEventListener("click", e => {
+  const b = e.target.closest("[data-effort]"); if (!b) return;
+  e.stopPropagation();
+  const lvl = b.dataset.effort;
+  if (lvl) efforts[current] = lvl; else delete efforts[current];
+  post({type: "set-effort", model: current, effort: lvl});
+  renderEffort(); updatePill(); orQ.focus();
+});
+function modelLabel(ref) {
+  const [p, id] = [ref.slice(0, ref.indexOf(":")), ref.slice(ref.indexOf(":") + 1)];
+  if (p === "claude") return (subModels.find(m => m.id === id) || {name: id}).name;
+  if (p === "api") return apiById[id] ? apiById[id].name : id;
+  return byId[id] ? shortName(byId[id].name) : id;
+}
+// Shortest exact form: 4, 1.5, 0.13.
+const money = v => String(+v.toFixed(v < 0.1 ? 3 : 2));
+// Dollars, switching to cents below 10¢: $4, $0.13, 3.2¢, 0.42¢. Python's content.usd matches.
+const usd = (v, cents = v > 0 && v < 0.1) =>
+  v === 0 ? (cents ? "0¢" : "$0") : cents ? +(v * 100).toPrecision(2) + "¢" : "$" + money(v);
+// An input/output pair always shares one unit: cents only if both are under 10¢.
+const usdPair = (a, b) => { const c = Math.max(a, b) < 0.1 && Math.max(a, b) > 0; return [usd(a, c), usd(b, c)]; };
+// Own measurements win; OpenRouter's 30-minute stats are marked with "~".
+function speedCells(ref, orId) {
+  const me = speed[ref], st = orId && stats[orId];
+  const tps = me?.tps ?? st?.tps, lat = me?.ttft ?? st?.lat, pre = me ? "" : "~";
+  return [lat == null ? "–" : pre + lat.toFixed(lat < 10 ? 1 : 0) + " s",
+          tps == null ? "–" : pre + Math.round(tps)];
+}
+
+function score(m, words) {
+  const hay = (m.id + " " + m.name).toLowerCase();
+  let s = 0;
+  for (const w of words) {
+    const i = hay.indexOf(w);
+    if (i < 0) return -1;
+    s += i === 0 || /[\s/:-]/.test(hay[i - 1]) ? 2 : 1;
+  }
+  return s;
+}
+const queryWords = () => orQ.value.toLowerCase().split(/\s+/).filter(Boolean);
+function orResults(words) {
+  let res = catalog;
+  if (words.length) {
+    res = res.map(m => [score(m, words), m]).filter(x => x[0] >= 0);
+    // Best match first, more popular models break ties.
+    res.sort((a, b) => b[0] - a[0] || a[1].pop - b[1].pop);
+    res = res.map(x => x[1]);
+  } else {
+    // No query: recently used first, then by weekly popularity.
+    const r = shownRecent.map(id => byId[id]).filter(Boolean);
+    res = [...r, ...res.filter(m => !shownRecent.includes(m.id))];
+  }
+  return res.slice(0, tab === "or" ? 120 : 60);
+}
+function apiResults(words) {
+  // Newest first, as the API lists them.
+  return apiModels.filter(m => !words.length || score({id: m.id, name: m.name + " claude anthropic"}, words) >= 0);
+}
+
+// One table row: radio | name + id | price | latency | tok/s.
+// Lucide "trash-2" and "key-round" (ISC license)
+const TRASH_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2' +
+  'M10 11v6M14 11v6"/></svg>';
+const KEY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+  'stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 ' +
+  '1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/>' +
+  '<circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>';
+// One tooltip element for the model descriptions; placed beside the hovered ⓘ, kept in the window.
+const tip = document.body.appendChild(Object.assign(document.createElement("div"), {id: "tip"}));
+let tipFor = null, tipTimer = 0;
+// The one hover card: model details in the picker, and a short hint on anything with data-hint
+// (icon-only buttons, the ⓘ under answers). Never the native tooltip.
+document.addEventListener("mouseover", e => {
+  const t = e.target.closest?.("#menu li.opt .txt, [data-hint]");
+  if (t === tipFor) return;
+  tipFor = t; clearTimeout(tipTimer); tip.classList.remove("on");
+  if (t) tipTimer = setTimeout(() => showTip(t), t.dataset.hint ? 300 : 450);
+});
+function showTip(t) {
+  if (t.dataset.hint) {
+    tip.innerHTML = "<p class='hint'></p>";
+    tip.querySelector("p").textContent = t.dataset.hint;
+  } else {
+    tip.innerHTML = '<code></code><p></p>';
+    tip.querySelector("code").textContent = t.dataset.id;
+    tip.querySelector("p").textContent = t.dataset.info;
+  }
+  const anchor = t.dataset.hint ? t : t.querySelector(".name");
+  const r = anchor.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+  const left = Math.max(8, Math.min(t.dataset.hint ? r.left + r.width / 2 - w / 2 : r.left, innerWidth - w - 8));
+  const top = r.bottom + 6 + h > innerHeight - 8 ? r.top - h - 6 : r.bottom + 6;
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+  tip.classList.add("on");
+}
+list.addEventListener("scroll", () => { clearTimeout(tipTimer); tipFor = null; tip.classList.remove("on"); });
+function optionRow(ref, name, sub, orId, info, rank) {
+  const li = document.createElement("li");
+  li.className = "opt";
+  li.setAttribute("role", "option");
+  li.setAttribute("aria-selected", ref === current);
+  li.dataset.ref = ref;
+  li.innerHTML = '<span class="num rank"></span><span class="radio"></span><span class="txt"><span class="name"></span></span>' +
+    '<span class="num price"></span>' +
+    '<span class="num spd lat"></span><span class="num spd tps"></span>';
+  li.querySelector(".name").textContent = name;
+  li.querySelector(".rank").textContent = rank ?? "";
+  Object.assign(li.querySelector(".txt").dataset, {id: sub, info: info || ""});
+  const [pin, pout] = priceCells(ref), cell = li.querySelector(".price");
+  cell.textContent = pin === "–" ? "–" : `${pin} / ${pout}`;
+  // Nothing to pay (subscription, free models): shown quieter.
+  cell.classList.toggle("dim", pin === "–" || (pin === "$0" && pout === "$0"));
+  [li.querySelector(".lat").textContent, li.querySelector(".tps").textContent] = speedCells(ref, orId);
+  return li;
+}
+function noteRow(text) {
+  const li = document.createElement("li"); li.className = "note"; li.textContent = text; return li;
+}
+const isConnected = p => p === "sub" ? hasClaude : !!providers[p]?.connected;
+
+// ---- provider tabs and account panels
+function tabStatus(p) {
+  const s = providers[p] || {};
+  if (p === "sub") return hasClaude ? ["ok", s.plan || "Claude Code"] : ["", "No Claude Code"];
+  if (!s.connected) return ["", "No key"];
+  if (s.error) return ["bad", "Key problem"];
+  return ["ok", {env: "Key from env", config: "Key in config"}[s.source] || "Connected"];
+}
+function renderTabs() {
+  const box = $("#prov-tabs");
+  box.innerHTML = "";
+  for (const p of TABS) {
+    const [cls, text] = tabStatus(p);
+    const b = document.createElement("button");
+    b.className = `ptab p-${p}` + (tab === p ? " on" : "");
+    b.dataset.tab = p;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", tab === p);
+    b.innerHTML = '<span></span><span class="dot"></span>';
+    b.querySelector("span").textContent = PROVIDERS[p].name;
+    b.querySelector(".dot").className = "dot " + cls;
+    b.title = text;
+    box.append(b);
+  }
+  // The API key of the provider in view: one button that opens and closes the key field.
+  if (tab !== "sub") {
+    const k = document.createElement("button");
+    k.className = "keybtn" + (editingKey === tab ? " on" : "");
+    k.dataset.editKey = "";
+    k.setAttribute("aria-label", "API key");
+    k.dataset.hint = "API key";
+    k.innerHTML = KEY_ICON;
+    box.append(k);
+  }
+}
+// The key popup of the provider in view, opened by the key button or "Add key". Keys go to config.toml.
+function renderKeyPop() {
+  const pop = $("#keypop"), p = editingKey, s = providers[p] || {};
+  pop.hidden = !p || p !== tab;
+  if (pop.hidden) return;
+  pop.innerHTML = '<div class="keyrow"><input type="password" spellcheck="false" autocomplete="off">' +
+    '<button class="chip" data-save-provider-key></button></div><a class="url"></a>';
+  pop.querySelector("input").placeholder = PROVIDERS[p].hint;
+  const save = pop.querySelector("[data-save-provider-key]");
+  save.dataset.saveProviderKey = p;
+  save.textContent = s.connected ? "Replace" : "Save";
+  if (s.source === "config") {  // an env variable can't be removed from here
+    const rm = document.createElement("button");
+    rm.className = "chip icon"; rm.dataset.removeProviderKey = p; rm.setAttribute("aria-label", "Remove key");
+    rm.innerHTML = TRASH_ICON;
+    pop.querySelector(".keyrow").append(rm);
+  }
+  if (s.error) {
+    const err = document.createElement("div"); err.className = "err-t"; err.textContent = s.error;
+    pop.prepend(err);
+  }
+  const url = pop.querySelector(".url");
+  url.href = PROVIDERS[p].key; url.textContent = PROVIDERS[p].key;
+}
+// What the table shows when a provider can't list models: one quiet line with the way forward.
+function setupRow(p) {
+  const s = providers[p] || {}, li = document.createElement("li");
+  li.className = "setup";
+  if (p === "sub") {
+    li.innerHTML = '<span class="warn-t">Claude Code not found</span><a href="https://docs.anthropic.com/en/docs/claude-code">Install</a>';
+  } else if (!s.connected) {
+    li.innerHTML = '<span>No key</span><button data-edit-key>Add key</button>';
+  } else {
+    li.innerHTML = '<span class="warn-t"></span><button data-edit-key>Change key</button>';
+    li.querySelector(".warn-t").textContent = s.error;
+  }
+  return li;
+}
+// Search found nothing in this tab but something in another one.
+function moreRow(p, n) {
+  const li = document.createElement("li");
+  li.className = "more"; li.dataset.tab = p;
+  li.innerHTML = '<span></span><span class="go">›</span>';
+  li.querySelector("span").textContent = `${n} in ${PROVIDERS[p].name}`;
+  return li;
+}
+
+// The models of one provider that match the search, in that provider's default order.
+function modelItems(p, words) {
+  if (!isConnected(p)) return [];
+  if (p === "sub") {
+    return subModels.filter(m => !words.length || score({id: m.id, name: m.name + " claude anthropic"}, words) >= 0)
+      // Second line: the alias and the model it currently points to, e.g. "sonnet → claude-sonnet-5-5".
+      .map(m => ({ref: "claude:" + m.id, name: m.name, info: m.desc, m: null, resolved: m.resolved || m.id,
+                  sub: m.resolved && m.resolved !== m.id ? `${m.id} → ${m.resolved}` : m.id}));
+  }
+  if (p === "api") return apiResults(words).map(m => ({ref: "api:" + m.id, name: m.name, sub: m.id, info: m.desc, m}));
+  return orResults(words).map(m => ({ref: "or:" + m.id, name: shortName(m.name), sub: m.id, info: m.desc, m, orId: m.id}));
+}
+// Column sort: sortBy is null (provider order) or {key, dir}; unknown values sink to the end.
+// OpenRouter's weekly usage rank; only OpenRouter models have one.
+const rankOf = it => it.orId ? it.m?.pop : null;
+const priceVal = m => !m ? 0 : m.in == null ? (m.free ? 0 : null) : m.in + m.out;
+const speedVal = it => speed[it.ref]?.tps ?? (it.orId && stats[it.orId]?.tps) ?? null;
+const latencyVal = it => speed[it.ref]?.ttft ?? (it.orId && stats[it.orId]?.lat) ?? null;
+function sortItems(items) {
+  if (!sortBy) return items;
+  const val = {rank: rankOf, price: it => priceVal(it.m), latency: latencyVal, speed: speedVal}[sortBy.key];
+  return [...items].sort((a, b) => {
+    const va = val(a), vb = val(b);
+    if (va == null || vb == null) return (va == null) - (vb == null) || (a.m?.fast ?? 0) - (b.m?.fast ?? 0);
+    return (va - vb) * sortBy.dir;
+  });
+}
+function modelRows(p, words) {
+  return sortItems(modelItems(p, words)).map(it => optionRow(it.ref, it.name, it.sub, it.orId, it.info, rankOf(it)));
+}
+function renderHead() {
+  for (const th of document.querySelectorAll("#thead .th")) {
+    const on = sortBy && sortBy.key === th.dataset.sort;
+    th.classList.toggle("on", !!on);
+    th.querySelector(".arr").textContent = on ? (sortBy.dir > 0 ? "↑" : "↓") : "";
+  }
+}
+// Run a DOM update without moving the selected row (or, if it's off screen, the list) on screen:
+// rows and reasoning chips above it may change height when the selection moves.
+function keepPlace(update, ref = current) {
+  const find = () => list.querySelector(`li.opt[data-ref="${CSS.escape(ref)}"]`);
+  const before = find(), y = before && before.getBoundingClientRect().top;
+  const box = list.getBoundingClientRect(), visible = before && y >= box.top && y <= box.bottom;
+  const scroll = list.scrollTop;
+  update();
+  const after = visible && find();
+  list.scrollTop = after ? list.scrollTop + after.getBoundingClientRect().top - y : scroll;
+}
+function renderMenu() { keepPlace(drawMenu); }
+function drawMenu() {
+  menu.dataset.prov = tab;
+  renderTabs(); renderHead();
+  list.innerHTML = "";
+  const words = queryWords();
+  const s = providers[tab] || {};
+  if (!isConnected(tab) || s.error) list.append(setupRow(tab));
+  renderKeyPop();
+  const rows = modelRows(tab, words);
+  const loading = tab === "api" ? !apiModels.length && !providers.api.error : tab === "or" && !catalog.length;
+  rows.forEach(r => list.append(r));
+  if (!rows.length && isConnected(tab)) {
+    if (loading) list.append(noteRow("Loading models…"));
+    else if (words.length) list.append(noteRow("No match here."));
+  }
+  if (words.length && !rows.length) {
+    for (const p of TABS) {
+      if (p === tab) continue;
+      const n = modelItems(p, words).length;
+      if (n) list.append(moreRow(p, n));
+    }
+  }
+  opts = [...list.querySelectorAll("li.opt")];
+  if (active >= opts.length) active = opts.length - 1;
+  if (active >= 0) opts[active].classList.add("active");
+  renderEffort();
+  if (menuOpen()) requestStats();
+}
+function setTab(t) {
+  tab = t; editingKey = "";
+  renderMenu();
+  setActive(Math.max(0, opts.findIndex(li => li.dataset.ref === current)));
+  orQ.focus();
+}
+
+let statsTimer = 0;
+function requestStats() {
+  clearTimeout(statsTimer);
+  statsTimer = setTimeout(() => {
+    const box = list.getBoundingClientRect();
+    const ids = [...list.querySelectorAll('li.opt[data-ref^="or:"]')]
+      .filter(li => { const r = li.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom; })
+      .map(li => li.dataset.ref.slice(3)).filter(id => !(id in stats));
+    ids.forEach(id => stats[id] = {t: 1});
+    if (ids.length) post({type: "stats", ids});
+  }, 250);
+}
+list.addEventListener("scroll", requestStats);
+
+const menuOpen = () => menu.classList.contains("open");
+function setActive(i, scroll = true) {
+  if (!opts.length) return;
+  active = Math.max(0, Math.min(opts.length - 1, i));
+  opts.forEach((li, j) => li.classList.toggle("active", j === active));
+  if (scroll) opts[active].scrollIntoView({block: "nearest"});
+}
+function openMenu() {
+  menu.classList.add("open"); pill.setAttribute("aria-expanded", "true");
+  orQ.value = ""; editingKey = ""; tab = provOf(current); shownRecent = [...recent]; list.scrollTop = 0; renderMenu();
+  setActive(Math.max(0, opts.findIndex(li => li.dataset.ref === current)));
+  orQ.focus();
+}
+function closeMenu() {
+  menu.classList.remove("open"); pill.setAttribute("aria-expanded", "false"); q.focus();
+}
+// Select a model. The picker stays open unless `close`; rows, pill and reasoning update right away,
+// Python confirms with the next setStatus.
+function pick(ref, close) {
+  if (ref && ref !== current) {
+    keepPlace(() => {
+      current = ref;
+      opts.forEach(li => li.setAttribute("aria-selected", li.dataset.ref === ref));
+      renderEffort();
+    }, ref);
+    updatePill();
+    post({type: "set-model", model: ref});
+  }
+  if (close) closeMenu();
+}
+orQ.addEventListener("input", () => {
+  renderMenu();
+  setActive(0);
+});
+menu.addEventListener("click", e => {
+  const th = e.target.closest("[data-sort]"); if (!th) return;
+  // Price: cheapest → priciest → off. Latency and speed: best → worst → off.
+  const key = th.dataset.sort, first = key === "speed" ? -1 : 1;
+  if (!sortBy || sortBy.key !== key) sortBy = {key, dir: first};
+  else if (sortBy.dir === first) sortBy = {key, dir: -first};
+  else sortBy = null;
+  renderMenu(); setActive(Math.max(0, opts.findIndex(li => li.dataset.ref === current))); orQ.focus();
+});
+menu.addEventListener("mousemove", e => {
+  const li = e.target.closest("li.opt");
+  if (li) setActive(opts.indexOf(li), false);
+});
+menu.addEventListener("click", e => {
+  // A click anywhere else in the picker closes the key popup.
+  if (editingKey && !e.target.closest("#keypop, [data-edit-key]")) { editingKey = ""; renderKeyPop(); }
+  const t = e.target.closest("[data-tab]");
+  if (t) { e.stopPropagation(); setTab(t.dataset.tab); return; }
+  if (e.target.closest("[data-edit-key]")) {
+    e.stopPropagation(); editingKey = editingKey === tab ? "" : tab; renderMenu();
+    ($("#keypop:not([hidden]) input") || orQ).focus(); return;
+  }
+  const save = e.target.closest("[data-save-provider-key]");
+  if (save) {
+    e.stopPropagation();
+    const key = save.parentElement.querySelector("input").value.trim();
+    if (key) { editingKey = ""; post({type: "set-key", provider: {api: "anthropic", or: "openrouter"}[save.dataset.saveProviderKey], key}); }
+    return;
+  }
+  const rm = e.target.closest("[data-remove-provider-key]");
+  if (rm) { e.stopPropagation(); editingKey = ""; post({type: "set-key", provider: {api: "anthropic", or: "openrouter"}[rm.dataset.removeProviderKey], key: ""}); }
+});
+
+// ---- image viewer, as on the web: an image pops out of the chat to fit the window; a click on it
+// zooms in where you clicked, another click zooms back out; Esc or a click beside it closes.
+const viewer = $("#viewer"), vImg = viewer.querySelector("img");
+let vFrom = null, vZoomed = false;
+const viewerOpen = () => viewer.classList.contains("open");
+function vPlace(x, y, w, h) {  // where the image sits, in window pixels
+  Object.assign(vImg.style, {left: x + "px", top: y + "px", width: w + "px", height: h + "px"});
+}
+function vFit() {
+  const w = vImg.naturalWidth || 1, h = vImg.naturalHeight || 1;
+  const z = Math.min(1, (innerWidth - 40) / w, (innerHeight - 40) / h);
+  vZoomed = false; viewer.classList.remove("zoomed", "following");
+  vPlace((innerWidth - w * z) / 2, (innerHeight - h * z) / 2, w * z, h * z);
+}
+// Zoomed in (full size, or double the fit size if that's bigger), the image follows the mouse:
+// the cursor's position in the window picks the same relative spot in the image.
+let vZ = 1;
+function vFollow(cx, cy) {
+  const w = vImg.naturalWidth * vZ, h = vImg.naturalHeight * vZ;
+  const pick = (c, view, size) => size > view ? -(c / view) * (size - view) : (view - size) / 2;
+  vPlace(pick(cx, innerWidth, w), pick(cy, innerHeight, h), w, h);
+}
+function vZoomIn(cx, cy) {
+  const r = vImg.getBoundingClientRect();
+  vZ = Math.max(1, (r.width / vImg.naturalWidth) * 2);
+  vZoomed = true; viewer.classList.add("zoomed");
+  vFollow(cx, cy);
+  setTimeout(() => vZoomed && viewer.classList.add("following"), 180);  // after the zoom animation
+}
+function openViewer(thumb) {
+  vFrom = thumb;
+  const r = thumb.getBoundingClientRect();
+  viewer.classList.add("open", "still");
+  vImg.src = thumb.src;
+  vPlace(r.left, r.top, r.width, r.height);  // start exactly over the image in the chat…
+  const go = () => requestAnimationFrame(() => { viewer.classList.remove("still"); viewer.classList.add("shown"); vFit(); });
+  vImg.complete && vImg.naturalWidth ? go() : (vImg.onload = go);  // …then grow to fit
+}
+function closeViewer() {
+  if (!viewerOpen()) return;
+  viewer.classList.remove("shown", "zoomed", "following");
+  const r = vFrom?.getBoundingClientRect();
+  if (r) vPlace(r.left, r.top, r.width, r.height);  // shrink back into the chat
+  setTimeout(() => viewer.classList.remove("open"), 180);
+  q.focus();
+}
+viewer.addEventListener("mousemove", e => { if (vZoomed) vFollow(e.clientX, e.clientY); });
+viewer.addEventListener("click", e => {
+  e.stopPropagation();
+  if (e.target !== vImg) return closeViewer();
+  vZoomed ? vFit() : vZoomIn(e.clientX, e.clientY);
+});
+addEventListener("resize", () => { if (viewerOpen() && !vZoomed) vFit(); });
+
+// The line under an answer: how long it took and what it cost. While answering, a running
+// timer (and the cost of finished tool rounds); then the totals, with details behind an ⓘ.
+function setMeta(id, m) {
+  const t = document.getElementById("t-" + id); if (!t) return;
+  t._meta = {...(t._meta || {}), ...m};
+  if (!m.live) t._meta.live = false;
+  renderMeta(t);
+}
+const secs = s => s < 10 ? s.toFixed(1) + " s" : s < 60 ? Math.round(s) + " s" : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+const INFO_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">' +
+  '<circle cx="8" cy="8" r="6.3"/><path d="M8 7.2v4" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".6" fill="currentColor"/></svg>';
+function renderMeta(t) {
+  const m = t._meta || {};
+  let el = t.querySelector(".meta");
+  if (!el) { el = document.createElement("span"); el.className = "meta"; t.querySelector(".tools").append(el); }
+  const parts = [];
+  const time = m.time ?? (t._t0 ? (performance.now() - t._t0) / 1000 : null);
+  if (time != null) parts.push(secs(time));
+  if (m.cost != null) parts.push(usd(m.cost) + (m.live ? " so far" : ""));
+  el.textContent = parts.join(" · ");
+  if (m.fallback) {
+    // The picked model declined; Anthropic's refusal fallback answered with another one.
+    const fb = document.createElement("span");
+    fb.className = "fallback";
+    fb.textContent = "↪ answered by " + (apiById[m.fallback]?.name || m.fallback);
+    el.prepend(fb);
+  }
+  const details = [];
+  if (m.ttft != null) details.push(`Time to first token: ${secs(m.ttft)}`);
+  if (m.tps) details.push(`Speed: ${m.tps} tokens/s`);
+  if (m.tokens) details.push(`Tokens: ${m.tokens[0].toLocaleString()} in, ${m.tokens[1].toLocaleString()} out`);
+  if (m.cost != null && m.cost > 0) details.push(`Cost: $${+m.cost.toPrecision(3)}`);
+  if (m.fallback) details.push("The selected model declined, so the Anthropic API answered with another " +
+    "model; both are billed for what they generated.");
+  if (details.length && m.live === false) {
+    const i = document.createElement("span");
+    i.className = "info"; i.dataset.hint = details.join("\n"); i.innerHTML = INFO_ICON;
+    el.append(i);
+  }
+}
+
+// ---- attachments
+let attCount = 0;
+function attEl(a, removable) {
+  const el = document.createElement("div");
+  el.className = "att " + (a.kind === "image" ? "img" : "text");
+  el.dataset.id = a.id;
+  if (a.kind === "image") {
+    el.innerHTML = '<img alt="">';
+    el.querySelector("img").src = a.thumb;
+    el.title = `${a.name} · ${a.size}`;
+  } else {
+    el.innerHTML = '<span class="ico">TXT</span><span class="att-info"><b></b><span></span></span>';
+    el.querySelector("b").textContent = a.preview.split("\n")[0].slice(0, 60) || a.name;
+    el.querySelector(".att-info span").textContent = `${a.name} · ${a.lines} lines · ${a.chars.toLocaleString()} chars`;
+    el.title = a.preview;
+  }
+  if (removable) el.insertAdjacentHTML("beforeend", '<button class="x" title="Remove">×</button>');
+  return el;
+}
+function addAttachment(a) { $("#atts").append(attEl(a, true)); attCount++; q.focus(); }
+function clearAttachments() { $("#atts").innerHTML = ""; attCount = 0; }
+$("#atts").addEventListener("click", e => {
+  const x = e.target.closest(".x"); if (!x) return;
+  const el = x.closest(".att"); post({type: "remove-att", id: el.dataset.id});
+  el.remove(); attCount--; q.focus();
+});
+q.addEventListener("paste", e => { e.preventDefault(); post({type: "paste"}); });
+function insertText(t) {
+  q.focus();
+  document.execCommand("insertText", false, t);
+  autosize();
+}
+function setThinking(id) {
+  const t = document.getElementById("t-" + id); if (!t) return;
+  const ans = t.querySelector(".answer");
+  if (!t.dataset.md) ans.innerHTML = '<span class="thinking cursor">Thinking</span>';
+}
+
+function addTurn(id, text, atts) {
+  $("#empty")?.remove();
+  document.querySelectorAll(".turn.last").forEach(t => t.classList.remove("last"));
+  const t = document.createElement("div");
+  t.className = "turn last streaming"; t.id = "t-" + id;
+  const ask = document.createElement("div"); ask.className = "ask-wrap";
+  if (text) { const b = document.createElement("div"); b.className = "ask"; b.textContent = text; ask.append(b); }
+  if (atts && atts.length) {
+    const row = document.createElement("div"); row.className = "atts";
+    atts.forEach(a => row.append(attEl(a, false)));
+    ask.append(row);
+  }
+  clearAttachments();
+  const ans = document.createElement("div"); ans.className = "answer";
+  ans.innerHTML = '<span class="thinking cursor"></span>';
+  const tools = document.createElement("div"); tools.className = "tools";
+  tools.innerHTML = `<button class="copy icon" aria-label="Copy answer" data-hint="Copy answer" data-copy="answer">${COPY_ICON}</button>`;
+  t._t0 = performance.now();
+  t._tick = setInterval(() => renderMeta(t), 200);
+  t.append(ask, ans, tools);
+  log.append(t);
+  q.value = ""; autosize();
+  stick = true;
+  // Show the new question at the top of the view.
+  log.scrollTop = t.offsetTop - 6;
+}
+
+function setAnswer(id, html, md, done) {
+  const t = document.getElementById("t-" + id); if (!t) return;
+  const ans = t.querySelector(".answer");
+  const open = new Set([...ans.querySelectorAll("details.tool[open]")].map(d => d.dataset.tid));
+  ans.innerHTML = html || (done ? "" : '<span class="thinking cursor"></span>');
+  ans.querySelectorAll("details.tool").forEach(d => { if (open.has(d.dataset.tid)) d.open = true; });
+  t.dataset.md = md;
+  if (!done) {
+    const last = ans.lastElementChild;
+    const tgt = last && !last.matches(".code, .tool, .tool-files") ? (last.matches("ul,ol") ? last.lastElementChild || last : last) : null;
+    if (tgt) tgt.classList.add("cursor");
+  } else {
+    t.classList.remove("streaming");
+    clearInterval(t._tick);
+    if (!md) t.querySelector('[data-copy="answer"]')?.remove();
+  }
+  scrollDown();
+}
+
+function showError(msg, id) {
+  const host = (id && document.getElementById("t-" + id)) || log;
+  $("#empty")?.remove();
+  const e = document.createElement("div"); e.className = "err"; e.textContent = msg;
+  host.append(e); scrollDown(true);
+}
+
+function flashError(msg) {
+  let el = $("#flash");
+  if (!el) { el = document.createElement("div"); el.id = "flash"; el.className = "err"; $("#compose").append(el); }
+  el.textContent = msg;
+  clearTimeout(el._t); el._t = setTimeout(() => el.remove(), 4000);
+}
+
+function clearChat() {
+  clearAttachments();
+  log.innerHTML = "";
+  if (emptyTpl) log.append(emptyTpl.cloneNode(true));
+  q.value = ""; autosize(); focusInput();
+}
+
+// Lucide "copy" and "check" (ISC license); render.py's COPY_ICON is the same copy icon.
+const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" ' +
+  'rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>';
+const CHECK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+// Feedback after a copy: icon buttons show a check mark, text buttons say "Copied".
+function flash(btn) {
+  if (btn._flash) return;
+  const old = btn.innerHTML;
+  btn.innerHTML = btn.classList.contains("icon") ? CHECK_ICON : "Copied";
+  btn.classList.add("ok");
+  btn._flash = setTimeout(() => { btn.innerHTML = old; btn.classList.remove("ok"); btn._flash = 0; }, 1100);
+}
+function copyLast() {
+  const t = [...document.querySelectorAll(".turn")].pop();
+  if (!t || !t.dataset.md) return;
+  post({type: "copy", text: t.dataset.md});
+  const btn = t.querySelector('[data-copy="answer"]');
+  if (btn) flash(btn);
+}
+
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href]");
+  if (a) { e.preventDefault(); post({type: "open", url: a.href}); return; }
+  const ci = e.target.closest("[data-copy-image]");
+  if (ci) { post({type: "copy-image", path: ci.dataset.copyImage}); flash(ci); return; }
+  const rf = e.target.closest("[data-reveal-file]");
+  if (rf) { post({type: "reveal-file", path: rf.dataset.revealFile}); return; }
+  const zi = e.target.closest("img[data-zoom]");
+  if (zi) { openViewer(zi); return; }
+  const b = e.target.closest("[data-copy]");
+  if (b) {
+    const text = b.dataset.copy === "code"
+      ? b.closest(".code").querySelector("pre").innerText.replace(/\n$/, "")
+      : b.closest(".turn").dataset.md;
+    post({type: "copy", text}); flash(b); q.focus(); return;
+  }
+  if (e.target.closest("#model")) { if (toolsOpen()) setToolsOpen(false); menuOpen() ? closeMenu() : openMenu(); return; }
+  const opt = e.target.closest("#menu li.opt");
+  if (opt) { pick(opt.dataset.ref, false); return; }
+  if (menuOpen() && !e.target.closest("#menu")) closeMenu();
+  if (e.target.closest("#stop")) { post({type: "stop"}); return; }
+  if (e.target.closest("#tools-btn")) { if (menuOpen()) closeMenu(); setToolsOpen(!toolsOpen()); return; }
+  const saveKey = e.target.closest("#tools-menu [data-save-key]");
+  if (saveKey) {
+    const input = saveKey.parentElement.querySelector("input");
+    post({type: "set-web", keyProvider: saveKey.dataset.saveKey, key: input.value});
+    return;
+  }
+  const ddBtn = e.target.closest("#tools-menu .dd-btn");
+  const ddItem = e.target.closest("#tools-menu .dd-list li");
+  if (ddBtn) {
+    const dd = ddBtn.parentElement, wasOpen = dd.classList.contains("open");
+    document.querySelectorAll("#tools-menu .dd.open").forEach(d => d.classList.remove("open"));
+    if (!wasOpen) dd.classList.add("open");
+    return;
+  }
+  if (!e.target.closest("#tools-menu .dd")) {
+    document.querySelectorAll("#tools-menu .dd.open").forEach(d => d.classList.remove("open"));
+  }
+  if (ddItem) {
+    post({type: "set-web", [ddItem.closest(".dd").dataset.webSelect]: ddItem.dataset.value});
+    return;
+  }
+  if (e.target.closest("#tools-menu .tool-opts")) return;
+  const row = e.target.closest("#tools-menu .tool-row");
+  if (row) {
+    // Flip immediately; Python confirms with the next status update.
+    const id = row.dataset.tool;
+    toolState.enabled = toolState.enabled.includes(id)
+      ? toolState.enabled.filter(t => t !== id) : [...toolState.enabled, id];
+    renderTools();
+    post({type: "toggle-tool", tool: id});
+    return;
+  }
+  if (toolsOpen() && !e.target.closest("#tools-menu")) setToolsOpen(false);
+});
+
+document.addEventListener("keydown", e => {
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (viewerOpen()) {
+    if (e.key === "Escape") { e.preventDefault(); closeViewer(); }
+    return;
+  }
+  if (menuOpen()) {
+    const inKey = document.activeElement?.closest("#keypop .keyrow");
+    if (e.key === "Escape" && editingKey) { e.preventDefault(); editingKey = ""; renderMenu(); orQ.focus(); return; }
+    if (e.key === "Enter" && inKey) { e.preventDefault(); inKey.querySelector("[data-save-provider-key]").click(); return; }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      setTab(TABS[(TABS.indexOf(tab) + (e.shiftKey ? 2 : 1)) % 3]);
+      return;
+    }
+    if (inKey && e.key !== "Escape") return;
+    if (e.key === "Escape") { e.preventDefault(); closeMenu(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); setActive(active + 1); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive(active - 1); }
+    else if (e.key === "Enter") { e.preventDefault(); if (opts[active]) pick(opts[active].dataset.ref, true); }
+    else if (e.key === " " && !(document.activeElement === orQ && orQ.value)) {
+      e.preventDefault(); if (opts[active]) pick(opts[active].dataset.ref, false);
+    }
+    else if (document.activeElement !== orQ && !ctrl && e.key.length === 1) orQ.focus();
+    return;
+  }
+  if (e.key === "Enter" && document.activeElement?.closest(".keyrow")) {
+    e.preventDefault(); document.activeElement.parentElement.querySelector("[data-save-key]").click(); return;
+  }
+  const openDd = document.querySelector("#tools-menu .dd.open");
+  if (e.key === "Escape" && openDd) { e.preventDefault(); openDd.classList.remove("open"); return; }
+  if (e.key === "Escape" && toolsOpen()) { e.preventDefault(); setToolsOpen(false); return; }
+  if (e.key === "Escape") { e.preventDefault(); post({type: "hide"}); return; }
+  if (ctrl && k === "n") { e.preventDefault(); post({type: "new"}); return; }
+  if (ctrl && e.shiftKey && k === "c") { e.preventDefault(); copyLast(); return; }
+  if (e.key === "Enter" && !e.shiftKey && document.activeElement === q) {
+    e.preventDefault();
+    if (!busy && (q.value.trim() || attCount)) post({type: "send", text: q.value});
+    return;
+  }
+  // Typing anywhere goes to the input.
+  const typing = document.activeElement && document.activeElement.matches("input, textarea");
+  if (!ctrl && !e.altKey && e.key.length === 1 && !typing) q.focus();
+});
+// Keep page-level scrolling keys working on the transcript.
+q.addEventListener("keydown", e => {
+  if ((e.key === "PageDown" || e.key === "PageUp")) {
+    e.preventDefault(); log.scrollBy(0, (e.key === "PageDown" ? 1 : -1) * log.clientHeight * .85);
+  }
+});
+</script>
+</body>
+</html>

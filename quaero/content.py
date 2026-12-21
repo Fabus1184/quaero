@@ -130,3 +130,12 @@ def search_links(text):
             seen.add(link["url"])
             unique.append(link)
     return unique
+
+
+def usd(v):
+    """Dollars, switching to cents below 10¢: $4, $0.13, 3.2¢, 0.42¢ (the page's usd() matches)."""
+    if v == 0:
+        return "$0"
+    if v < 0.1:
+        return f"{float(f'{v * 100:.2g}'):g}¢"
+    return f"${round(v, 2):g}"

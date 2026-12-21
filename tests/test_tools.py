@@ -4,10 +4,10 @@ import shutil
 
 import pytest
 
-from btw_llm import mcp, tools
-from btw_llm.claude import tool_args, tool_id
-from btw_llm.content import search_links
-from btw_llm.render import render_tool
+from quaero import mcp, tools
+from quaero.claude import tool_args, tool_id
+from quaero.content import search_links
+from quaero.render import render_tool
 
 
 def _sandbox_works():
@@ -69,11 +69,11 @@ def test_claude_tool_flags():
     assert tool_args([]) == ["--tools", ""]
     args = tool_args(["web", "calculator"])
     assert args[:2] == ["--tools", "WebSearch"]
-    server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["btw"]
-    assert server["args"][-2:] == ["btw_llm.mcp", "calculator"]
+    server = json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["quaero"]
+    assert server["args"][-2:] == ["quaero.mcp", "calculator"]
     assert args[args.index("--allowedTools") + 1:args.index("--permission-prompts")] == [
-        "WebSearch", "mcp__btw__calculator"]
-    assert (tool_id("WebSearch"), tool_id("mcp__btw__python")) == ("web", "python")
+        "WebSearch", "mcp__quaero__calculator"]
+    assert (tool_id("WebSearch"), tool_id("mcp__quaero__python")) == ("web", "python")
 
 
 def test_search_links_from_claude_websearch_result():
@@ -92,7 +92,7 @@ def test_tool_block_escapes_and_drops_unsafe_links():
 
 
 def test_openrouter_search_prices():
-    from btw_llm.openrouter import DEFAULT_SEARCH_PARAMS, search_price
+    from quaero.openrouter import DEFAULT_SEARCH_PARAMS, search_price
 
     assert search_price(DEFAULT_SEARCH_PARAMS) == 0.001
     assert search_price({"engine": "exa"}) == 0.007
@@ -118,17 +118,77 @@ def test_python_tool_hidden_when_sandbox_blocked(monkeypatch):
 
 
 def test_webkit_sandbox_opt_out_sets_env(monkeypatch):
-    from btw_llm import app, config
+    from quaero import app, config
 
     class Stub:
         def run(self, argv):
             return 0
 
     monkeypatch.delenv("WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS", raising=False)
-    monkeypatch.setattr(app, "BtwLLM", Stub)
+    monkeypatch.setattr(app, "Quaero", Stub)
+    monkeypatch.setattr(app, "migrate_old_dirs", lambda: None)  # never touch the real folders
     monkeypatch.setattr(app, "load_config", lambda: {**config.DEFAULT_CONFIG, "webkit_sandbox": True})
     app.main()
     assert "WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS" not in os.environ
     monkeypatch.setattr(app, "load_config", lambda: {**config.DEFAULT_CONFIG, "webkit_sandbox": False})
     app.main()
     assert os.environ["WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS"] == "1"
+
+
+def test_claude_code_default_effort():
+    from quaero.claude import default_effort
+
+    assert default_effort("haiku") == default_effort("claude-opus-5-5") == "medium"
+    assert default_effort("claude-opus-4-7") == "xhigh"
+    assert default_effort("claude-sonnet-4-6") == default_effort("fable") == "high"
+
+
+def test_subscription_model_list_from_claude_code():
+    from quaero.claude import model_list
+
+    cli = [
+        {"value": "default", "resolvedModel": "claude-opus-5-5", "displayName": "Default (recommended)"},
+        {"value": "fable", "resolvedModel": "claude-fable-5-1", "displayName": "Fable 5.1",
+         "description": "Most capable", "supportsEffort": True, "supportedEffortLevels": ["low", "max"]},
+        {"value": "claude-haiku-4-5-20251001", "displayName": "Haiku 4.5", "description": "Fastest"},
+    ]
+    fable, haiku = model_list(cli)
+    assert fable == {"id": "fable", "name": "Claude Fable 5.1", "desc": "Most capable",
+                     "resolved": "claude-fable-5-1", "efforts": ["low", "max"], "default_effort": "high"}
+    assert (haiku["efforts"], haiku["default_effort"], haiku["resolved"]) == ([], None, haiku["id"])
+
+
+def test_sandbox_mounts_conversation_folder(tmp_path):
+    argv = tools.sandbox_argv(tmp_path)
+    i = argv.index("--bind")
+    assert argv[i + 1:i + 3] == [str(tmp_path), "/work"] and argv[argv.index("--chdir") + 1] == "/work"
+    assert "/work" not in tools.sandbox_argv()  # without a folder: throwaway /tmp only
+
+
+def test_shown_files_only_lists_what_the_model_named(tmp_path):
+    (tmp_path / "chart.png").write_bytes(b"x")
+    (tmp_path / "draft.png").write_bytes(b"x")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "data.csv").write_text("a,b")
+    (tmp_path.parent / "outside.png").write_bytes(b"x")
+    found, missing = tools.shown_files(tmp_path, ["chart.png", "/work/sub/data.csv", "nope.png",
+                                                  "../outside.png", "chart.png"])
+    assert [p.name for p in found] == ["chart.png", "data.csv"]  # draft.png was never named
+    assert missing == ["nope.png", "../outside.png"]
+    assert tools.shown_files(tmp_path, None) == ([], []) and tools.shown_files(None, ["a"]) == ([], [])
+
+
+def test_render_shows_files_as_code_style_blocks():
+    from quaero.render import render_tool
+
+    out = render_tool({"type": "tool", "id": "t1", "tool": "python", "name": "python", "status": "done",
+                       "input": {"code": "x"}, "files": [
+                           {"name": "a<b.png", "size": 10, "image": True, "url": "quaero-work:///a%3Cb.png?v=1"},
+                           {"name": "data.csv", "size": 2048, "image": False}]})
+    assert ('<div class="code file image"><div class="code-h"><span class="label">'
+            '<span class="fname">a&lt;b.png <small>10 B') in out
+    assert '<img src="quaero-work:///a%3Cb.png?v=1" alt="a&lt;b.png" data-zoom' in out
+    assert 'data-copy-image="a&lt;b.png"' in out and 'data-reveal-file="a&lt;b.png"' in out
+    assert ('<div class="code file"><div class="code-h"><span class="label">'
+            '<span class="fname">data.csv') in out
+    assert 'data-copy-image="data.csv"' not in out  # only images can be copied

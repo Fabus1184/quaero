@@ -34,7 +34,7 @@ jobs:
       - name: Allow user namespaces (WebKitGTK's and our bubblewrap sandboxes need them)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
-      - name: Install btw-llm
+      - name: Install quaero
         run: |
           python3 -m venv --system-site-packages .venv
           .venv/bin/pip install --upgrade pip
@@ -49,11 +49,11 @@ jobs:
       - name: Smoke test (start the app headless)
         run: |
           set +e
-          timeout 10 dbus-run-session -- xvfb-run -a .venv/bin/btw-llm > smoke.log 2>&1
+          timeout 10 dbus-run-session -- xvfb-run -a .venv/bin/quaero > smoke.log 2>&1
           status=$?
           cat smoke.log
           # 124 = still running when the timeout hit, i.e. it started fine
           if [ "$status" -ne 124 ] || grep -q Traceback smoke.log; then
-            echo "::error::btw-llm failed to start (exit $status)"
+            echo "::error::quaero failed to start (exit $status)"
             exit 1
           fi
