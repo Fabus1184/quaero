@@ -80,6 +80,7 @@ def render_markdown(text):
         text += "\n```"
     text, maths = _take_math(text)
     text = _IMAGE_RE.sub(_image, text)
+    text = _LIST_START_RE.sub(_list_start, _blank_after_fences(text))
     out = _CODE_RE.sub(_code_block, _new_md().convert(text))
     return _put_math(out, maths)
 
@@ -88,6 +89,34 @@ def render_markdown(text):
 # reference is dropped; web images become a plain link, so the page never fetches anything.
 _CODE_ALT = r"(```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]*`)"  # code: matched first, left alone
 _IMAGE_RE = re.compile(_CODE_ALT + r"|!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)", re.S)
+
+
+# Python-Markdown starts a list only after a blank line, but models write "Sources:" with the
+# list right below it; add that blank line (code is matched first and left alone).
+_LIST_START_RE = re.compile(
+    _CODE_ALT + r"|^([ \t]*(?![-*+]\s|\d+[.)]\s)\S[^\n]*)\n(?=[ \t]*(?:[-*+]|\d+[.)])\s)", re.S | re.M)
+
+
+def _blank_after_fences(text):
+    """A closing code fence directly followed by text (often a list) gets a blank line after it."""
+    lines, out, fence = text.split("\n"), [], None
+    for i, line in enumerate(lines):
+        out.append(line)
+        m = re.match(r"\s*(`{3,}|~{3,})", line)
+        if not m:
+            continue
+        if fence is None:
+            fence = m.group(1)[0]
+        elif m.group(1)[0] == fence and not line.strip().strip(fence):  # the closing fence
+            fence = None
+            # only top-level fences: inside a list item the text after the code continues the item
+            if not line[:1].isspace() and i + 1 < len(lines) and lines[i + 1].strip():
+                out.append("")
+    return "\n".join(out)
+
+
+def _list_start(m):
+    return m.group(1) if m.group(1) else m.group(2) + "\n\n"
 
 
 def _image(m):

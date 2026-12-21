@@ -79,3 +79,10 @@ def test_fenced_code_inside_a_list_item_is_a_code_block():
     html = render_markdown("- Using du:\n  ```bash\n  du -ah .\n  ```\n  It lists directories too.")
     assert '<li>Using du:\n  <div class="code">' in html and '<span class="label">bash</span>' in html
     assert "It lists directories too.</li>" in html
+
+
+def test_lists_right_after_a_line_or_a_code_block():
+    html = render_markdown("**New:**\n- one\n- two\n\nSources:\n1. a\n2. b")
+    assert "<p><strong>New:</strong></p>\n<ul>\n<li>one</li>" in html and "<ol>\n<li>a</li>" in html
+    html = render_markdown("```text\nheader:\n- not a list\n```\n- a\n- b")
+    assert "- not a list" in html and "<ul>\n<li>a</li>" in html

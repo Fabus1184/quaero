@@ -15,7 +15,7 @@ A hotkey popup for the Linux desktop: press a shortcut, ask, get a fast answer.
 Use Claude through your **Claude subscription** or the **Claude API**, or any of
 the hundreds of models on **OpenRouter**, all from one picker.
 
-<img src="docs/montage-question.png" alt="quaero open over a terminal, answering a shell question with code blocks">
+<img src="docs/montage-question.png" alt="quaero open over a terminal, answering a question about the latest Linux kernel after searching the web">
 <img src="docs/montage-python.png" alt="quaero answering with a double pendulum simulation it ran and plotted in sandboxed Python">
 
 </div>
