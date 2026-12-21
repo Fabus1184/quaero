@@ -17,23 +17,33 @@ _FORMATTER = HtmlFormatter(nowrap=True)
 
 
 def _new_md():
-    md = markdown.Markdown(extensions=["fenced_code", "tables", "sane_lists"])
+    # SuperFences: fenced code also inside list items, each fence rendered as our code block.
+    fences = {"custom_fences": [{"name": "*", "class": "code", "format": _fenced_code}]}
+    md = markdown.Markdown(extensions=["pymdownx.superfences", "tables", "sane_lists"],
+                           extension_configs={"pymdownx.superfences": fences})
     # Never pass model-generated raw HTML through to the page.
     md.preprocessors.deregister("html_block")
     md.inlinePatterns.deregister("html")
     return md
 
 
+def _fenced_code(source, language, class_name, options, md, **kwargs):
+    return _code_html(language or "", source)
+
+
 def _code_block(m):
-    lang = html.unescape(m.group(1) or "")
-    code = html.unescape(m.group(2))
+    """An indented (unfenced) code block from Markdown, as the same code block component."""
+    return _code_html(html.unescape(m.group(1) or ""), html.unescape(m.group(2)))
+
+
+def _code_html(lang, code):
     try:
         lexer = get_lexer_by_name(lang) if lang else TextLexer()
     except ClassNotFound:
         lexer = TextLexer()
     body = highlight(code, lexer, _FORMATTER)
     return block(html.escape(lang or "text"), [_copy_button('data-copy="code"')],
-                 f"<pre><code>{body}</code></pre>")
+                 f'<pre><code class="hl">{body}</code></pre>')
 
 
 def block(label, buttons, body="", cls=""):
@@ -273,7 +283,8 @@ def render_tool(p):
         detail = f'<span class="muted">{lines} line{"s" * (lines != 1)}</span>' if code else ""
         if code:
             source = highlight(code, get_lexer_by_name("python"), _PY_FORMATTER)
-            body = block("python", [_copy_button('data-copy="code"')], f"<pre><code>{source}</code></pre>")
+            body = block("python", [_copy_button('data-copy="code"')],
+                         f'<pre><code class="hl">{source}</code></pre>')
     else:
         detail = f"<code>{html.escape(str(args))[:200]}</code>" if args else ""
     if result and (tool not in ("web", "calculator") or status == "error"):

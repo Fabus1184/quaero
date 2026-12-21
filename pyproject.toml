@@ -12,7 +12,7 @@ license = "GPL-3.0-or-later"
 authors = [{ name = "Fabian Lippold" }]
 # PyGObject, GTK 4, libadwaita and WebKitGTK 6.0 come from the system package
 # manager; install into an environment with access to system site-packages.
-dependencies = ["markdown", "pygments", "anthropic>=2.20", "latex2mathml>=3.77"]
+dependencies = ["markdown", "pygments", "anthropic>=2.20", "latex2mathml>=3.77", "pymdown-extensions>=10"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff==0.8.6"]

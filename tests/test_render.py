@@ -73,3 +73,9 @@ def test_signs_are_tight_subtraction_is_not():
     html = render_markdown("$c = -1$ and $(a) - b$")
     assert '<mo>&#x0003D;</mo><mo form="prefix">&#x02212;</mo><mn>1</mn>' in html  # sign
     assert '&#x00029;</mo><mo>&#x02212;</mo><mi>b</mi>' in html  # subtraction after ")"
+
+
+def test_fenced_code_inside_a_list_item_is_a_code_block():
+    html = render_markdown("- Using du:\n  ```bash\n  du -ah .\n  ```\n  It lists directories too.")
+    assert '<li>Using du:\n  <div class="code">' in html and '<span class="label">bash</span>' in html
+    assert "It lists directories too.</li>" in html
