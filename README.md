@@ -2,7 +2,7 @@
 
 # 💬 quaero
 
-*Latin, "I seek, I ask" · pronounced KWY-ro*
+*Latin, "I seek, I ask" · pronounced KWE-ro*
 
 [![CI](https://github.com/Fabus1184/quaero/actions/workflows/ci.yml/badge.svg)](https://github.com/Fabus1184/quaero/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
