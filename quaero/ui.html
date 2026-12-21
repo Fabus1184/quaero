@@ -18,6 +18,11 @@
   --ok: #3fb950;
   --api: #8ab4f8;
   --or: #b392f0;
+  /* glass: floating panels are translucent and blur what's behind them */
+  --glass: rgba(34, 34, 40, .62);
+  --glass-edge: rgba(255, 255, 255, .11);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .07);
+  --glass-blur: blur(22px) saturate(170%);
 }
 .light {
   --bg: #fafafb;
@@ -34,11 +39,19 @@
   --ok: #1a7f37;
   --api: #1a5fb4;
   --or: #7d3ec0;
+  --glass: rgba(252, 252, 254, .68);
+  --glass-edge: rgba(0, 0, 0, .08);
+  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, .7);
 }
 * { box-sizing: border-box; }
 html, body {
   margin: 0; height: 100%;
   background: var(--bg); color: var(--fg);
+}
+/* translucent = true: the window itself is glass; the desktop behind shows through */
+.translucent, .translucent body { background: transparent; }
+.translucent #app { background: color-mix(in srgb, var(--bg) 70%, transparent); }
+html, body {
   font: 15px/1.6 "Inter", "Cantarell", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
@@ -210,11 +223,16 @@ kbd {
 #model[data-prov="sub"], #menu[data-prov="sub"] { --accent: var(--sub); }
 #model[data-prov="api"], #menu[data-prov="api"] { --accent: var(--api); }
 #model[data-prov="or"], #menu[data-prov="or"] { --accent: var(--or); }
+/* every floating surface is the same frosted glass */
+#menu, #tools-menu, #keypop, #tip {
+  background: var(--glass); border: 1px solid var(--glass-edge);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 2px 8px rgba(0,0,0,.18), var(--glass-shine);
+}
 #menu {
   position: absolute; top: calc(100% + 8px); right: 0; width: 560px;
   max-height: calc(100vh - 84px); display: flex; flex-direction: column;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.2);
+  border-radius: 14px;
   opacity: 0; transform: translateY(-4px); pointer-events: none;
   transition: opacity .12s, transform .12s; z-index: 10; overflow: hidden;
 }
@@ -287,8 +305,7 @@ kbd {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tip {
   position: fixed; z-index: 30; max-width: 300px; padding: 7px 10px; border-radius: 8px;
-  background: var(--user); color: var(--fg); font-size: 12px; line-height: 1.45;
-  box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: none; opacity: 0; transition: opacity .1s;
+  color: var(--fg); font-size: 12px; line-height: 1.45; pointer-events: none; opacity: 0; transition: opacity .1s;
 }
 #tip.on { opacity: 1; }
 #tip code { display: block; font: 11.5px "JetBrains Mono", ui-monospace, monospace; color: var(--fg); }
@@ -322,8 +339,7 @@ kbd {
 #menu .effort .none { font-size: 11.5px; color: var(--muted); }
 #keypop {
   position: absolute; top: 46px; right: 8px; z-index: 25; width: 320px; padding: 8px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 10px;
-  box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 7px; font-size: 12px;
+  border-radius: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 12px;
 }
 #keypop[hidden] { display: none; }
 #keypop .keyrow .chip { padding: 3px 10px; }
@@ -386,7 +402,10 @@ kbd {
   background: transparent; transition: background .18s;
 }
 #viewer.open { display: block; }
-#viewer.shown { background: color-mix(in srgb, var(--bg) 88%, black); }
+#viewer.shown {
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+}
 #viewer img {
   position: absolute; max-width: none; background: #fff; user-select: none; cursor: zoom-in;
   transition: left .18s ease, top .18s ease, width .18s ease, height .18s ease;
@@ -414,8 +433,7 @@ kbd {
 #tools-btn .n { font-variant-numeric: tabular-nums; }
 #tools-menu {
   position: absolute; bottom: calc(100% + 8px); left: 0; width: 360px; padding: 6px;
-  background: var(--bg); border: 1px solid var(--line); border-radius: 14px;
-  box-shadow: 0 14px 40px rgba(0,0,0,.4), 0 2px 6px rgba(0,0,0,.2);
+  border-radius: 14px;
   opacity: 0; transform: translateY(4px); pointer-events: none;
   transition: opacity .12s, transform .12s; z-index: 10;
 }
@@ -556,7 +574,9 @@ log.addEventListener("scroll", () => {
 function scrollDown(force) { if (force || stick) { log.style.scrollBehavior = "auto"; log.scrollTop = log.scrollHeight; log.style.scrollBehavior = ""; } }
 
 function focusInput() { q.focus(); q.select(); }
-function setTheme(dark) { document.documentElement.className = dark ? "dark" : "light"; }
+function setTheme(dark, translucent) {
+  document.documentElement.className = (dark ? "dark" : "light") + (translucent ? " translucent" : "");
+}
 // State pushed from Python (setStatus / setCatalog / setApiCatalog / setStats).
 let subModels = [], catalog = [], byId = {}, apiModels = [], apiById = {}, recent = [], speed = {}, stats = {};
 let hasClaude = true, providers = {sub: {}, api: {}, or: {}};

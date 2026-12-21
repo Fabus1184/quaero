@@ -63,6 +63,10 @@ DEFAULT_CONFIG = {
     # false to run quaero's web view without the sandbox. It only ever shows its own
     # page and escaped model output, never web pages.
     "webkit_sandbox": True,
+    # A see-through window: the desktop shows through, blurred where the compositor can
+    # (KDE, or GNOME with an extension like Blur my Shell). Off: without blur, text over a
+    # busy background is hard to read.
+    "translucent": False,
 }
 
 KNOWN_MODELS = {

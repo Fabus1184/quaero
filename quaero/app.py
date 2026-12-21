@@ -158,7 +158,8 @@ class Quaero(Adw.Application):
         self.win.add_css_class("quaero")
 
         css = Gtk.CssProvider()
-        css.load_from_string("window.quaero { border-radius: 16px; }")
+        see_through = "window.quaero { background: transparent; }" if self.cfg["translucent"] else ""
+        css.load_from_string("window.quaero { border-radius: 16px; }" + see_through)
         Gtk.StyleContext.add_provider_for_display(
             Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
@@ -219,7 +220,7 @@ class Quaero(Adw.Application):
         self.js(f"{fn}({', '.join(json.dumps(a) for a in args)})")
 
     def push_theme(self):
-        self.call("setTheme", Adw.StyleManager.get_default().get_dark())
+        self.call("setTheme", Adw.StyleManager.get_default().get_dark(), bool(self.cfg["translucent"]))
 
     def push_status(self):
         self.call("setStatus", self.model, self.busy, {

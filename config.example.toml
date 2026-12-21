@@ -61,3 +61,8 @@ paste_inline_max_lines = 25
 # blocks that (see README, Troubleshooting) and you accept the trade-off, set this to
 # false to run quaero's web view without the sandbox.
 webkit_sandbox = true
+
+# A see-through window: your desktop shows through the popup, blurred where the desktop
+# supports it (KDE; GNOME with an extension such as "Blur my Shell"). Without blur, text
+# over a busy wallpaper gets hard to read, so it's off by default.
+translucent = false
