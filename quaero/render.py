@@ -3,9 +3,12 @@
 import html
 import re
 from html.parser import HTMLParser
+from xml.etree import ElementTree
 
 import markdown
 from latex2mathml.converter import convert as latex_to_mathml
+from markdown.inlinepatterns import InlineProcessor
+from markdown.util import AtomicString
 from pygments import highlight
 from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name
@@ -24,7 +27,39 @@ def _new_md():
     # Never pass model-generated raw HTML through to the page.
     md.preprocessors.deregister("html_block")
     md.inlinePatterns.deregister("html")
+    # after [text](url) and <url>, before emphasis, so _ and * in an address stay as they are
+    md.inlinePatterns.register(_BareLink(_BARE_LINK, md), "bare_link", 115)
     return md
+
+
+# A web address in plain text: https://…, http://… or www.…; \x02…\x03 is Python-Markdown's
+# placeholder for something it has already handled: an escaped character ("\_") or an element.
+_BARE_LINK = r"(?<![\w/@.])(?:https?://|www\.)(?=\w|\[)(?:[^\s<>\"“”`\x02\x03]|\x02klzzwxh:\d+\x03)+"
+
+
+class _BareLink(InlineProcessor):
+    ANCESTOR_EXCLUDES = ("a",)  # already the text of a link
+
+    def __init__(self, pattern, md):
+        super().__init__(pattern, md)
+        self.compiled_re = re.compile(pattern, re.I)
+
+    def handleMatch(self, m, data):
+        url = m.group(0)
+        for p in re.finditer(r"\x02klzzwxh:(\d+)\x03", url):
+            if not isinstance(self.md.treeprocessors["inline"].stashed_nodes.get(p.group(1)), str):
+                url = url[:p.start()]  # an element, e.g. code right after the address
+                break
+        while url:  # punctuation after the address belongs to the sentence, as does an unopened bracket
+            last = url[-1]
+            if last in ".,:;!?…'’*_~|»" or (last in ")]" and url.count(last) > url.count("(["[last == "]"])):
+                url = url[:-1]
+            else:
+                break
+        text = self.unescape(url)
+        a = ElementTree.Element("a", href=text if "://" in text else "https://" + text)
+        a.text = AtomicString(text)
+        return a, m.start(), m.start() + len(url)
 
 
 def _fenced_code(source, language, class_name, options, md, **kwargs):
@@ -135,10 +170,11 @@ MATH_PROMPT = (
     "$...$ inline and $$...$$ on its own line for display. Don't write math with Unicode "
     "symbols or ASCII notation."
 )
-# Code (fenced or inline) is matched first and left alone; then display math, then inline math.
+# Code (fenced or inline) and web addresses are matched first and left alone; then display math,
+# then inline math.
 # Inline $…$ must hug its content and not be followed by a digit, so "$5 and $10" stays text.
 _MATH_RE = re.compile(
-    r"(```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]*`)"
+    r"(```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]*`|https?://[^\s<>\"`]+)"
     r"|\$\$(.+?)\$\$|\\\[(.+?)\\\]"
     r"|\\\((.+?)\\\)|(?<![\\$\w])\$(?=\S)([^$\n]+?)(?<=\S)\$(?![\w$])",
     re.S)

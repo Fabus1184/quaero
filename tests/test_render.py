@@ -86,3 +86,33 @@ def test_lists_right_after_a_line_or_a_code_block():
     assert "<p><strong>New:</strong></p>\n<ul>\n<li>one</li>" in html and "<ol>\n<li>a</li>" in html
     html = render_markdown("```text\nheader:\n- not a list\n```\n- a\n- b")
     assert "- not a list" in html and "<ul>\n<li>a</li>" in html
+
+
+def test_bare_web_addresses_become_links():
+    def link(url, text=None):
+        return f'<a href="{url}">{text or url}</a>'
+
+    cases = {
+        "see https://a.org/x_y_z*b*c.": f"see {link('https://a.org/x_y_z*b*c')}.",
+        "(https://a.org/wiki/Foo_(bar))": f"({link('https://a.org/wiki/Foo_(bar)')})",
+        "**https://a.org/b**": f"<strong>{link('https://a.org/b')}</strong>",
+        "www.example.com, ok": f"{link('https://www.example.com', 'www.example.com')}, ok",
+        "“https://a.org”": f"“{link('https://a.org')}”",
+        "https://a.org/foo\\_bar": link("https://a.org/foo_bar"),
+        "https://a.org/x`code`": f"{link('https://a.org/x')}<code>code</code>",
+        "https://a.org/$y$ $x$": link("https://a.org/$y$"),  # an address isn't math
+        "https://a.org/?a=1&b=2": link("https://a.org/?a=1&amp;b=2"),
+        # links stay single, and nothing else turns into one
+        "[https://a.org](https://a.org)": link("https://a.org"),
+        "[www.a.org](https://b.org)": link("https://b.org", "www.a.org"),
+        "<https://a.org>": link("https://a.org"),
+        "`https://a.org`": "<code>https://a.org</code>",
+        "git@github.com:a/b and me@www.a.org": "git@github.com:a/b and me@www.a.org",
+        "javascript:alert(1) and https://": "javascript:alert(1) and https://",
+    }
+    for source, expected in cases.items():
+        assert expected in render_markdown(source), source
+        assert render_markdown(source).count("<a ") == expected.count("<a "), source
+    assert "<a " not in render_markdown("```\nhttps://a.org\n```")
+    # nothing breaks out of the href
+    assert 'onmouseover' not in render_markdown('https://a.org/"onmouseover="alert(1)').split(">")[1]
