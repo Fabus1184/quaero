@@ -210,8 +210,18 @@ class Quaero(Adw.Application):
         return False
 
     def open_uri(self, uri):
-        if uri.startswith(("http://", "https://", "mailto:")):
-            Gtk.UriLauncher.new(uri).launch(self.win, None, None)
+        if not uri.startswith(("http://", "https://", "mailto:")):
+            return
+
+        def done(_source, result):
+            try:
+                Gio.AppInfo.launch_default_for_uri_finish(result)
+            except GLib.Error as e:
+                self.call("flashError", f"Couldn't open the link: {e.message}")
+        # Not Gtk.UriLauncher: it goes through the desktop portal, and a portal that started before
+        # the display was ready passes browsers no DISPLAY, so they exit without any error here.
+        Gio.AppInfo.launch_default_for_uri_async(uri, self.win.get_display().get_app_launch_context(),
+                                                 None, done)
 
     def js(self, script):
         if not self.page_ready:
