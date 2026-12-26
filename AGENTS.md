@@ -93,13 +93,13 @@ Tell the user which providers they can use and how to connect them:
 - **Claude subscription**: install Claude Code if needed, then run `claude` once in a
   terminal and log in. quaero finds the `claude` command on its own.
 - **Claude API** and **OpenRouter**: the user pastes a key in quaero itself (model
-  picker → key button), or it goes into `~/.config/quaero/config.toml` as
+  picker → key button), or it goes into `~/.config/quaero.toml` as
   `anthropic_api_key` / `openrouter_api_key`. The environment variables
   `ANTHROPIC_API_KEY` and `OPENROUTER_API_KEY` work as a fallback. Keys belong only in
   that config file; keep it `chmod 600`.
 
 All other settings are optional and documented in
-[config.example.toml](config.example.toml); copy it to `~/.config/quaero/config.toml`
+[config.example.toml](config.example.toml); copy it to `~/.config/quaero.toml`
 to change any.
 
 ### Troubleshooting
@@ -149,7 +149,7 @@ quaero/
 - **Security**: model output never reaches the page as raw HTML. Markdown's raw HTML is
   off, MathML is filtered to math elements, Markdown images never load, links open in the
   browser. Keep it that way.
-- **Files on disk**: `~/.config/quaero/config.toml` (settings, keys),
+- **Files on disk**: `~/.config/quaero.toml` (settings, keys),
   `~/.local/state/quaero/state.json` (last model, levels, tools, speeds; no keys),
   `~/.cache/quaero/` (model catalogs), `$XDG_RUNTIME_DIR/quaero/` (per-chat folders,
   deleted with the chat).

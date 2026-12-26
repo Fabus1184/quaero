@@ -277,7 +277,7 @@ class Quaero(Adw.Application):
             self.call("setApiCatalog", [priced(m) for m in self.api_catalog.models])
         self.push_status()  # tool support of the current model may be known now
 
-    # ---- providers and their keys: config.toml, or an environment variable as fallback
+    # ---- providers and their keys: the config file, or an environment variable as fallback
 
     KEY_PROVIDERS = ("anthropic", "openrouter")
 
@@ -304,7 +304,7 @@ class Quaero(Adw.Application):
         }
 
     def save_key(self, provider, key):
-        """Write a pasted key to config.toml ("" removes it; an env variable then applies again)."""
+        """Write a pasted key to the config file ("" removes it; an env variable then applies again)."""
         name = f"{provider}_api_key"
         key = (key or "").strip()
         try:
@@ -760,7 +760,7 @@ class Quaero(Adw.Application):
         if not key:
             return self.finish_turn(error=(
                 "No OpenRouter key. Paste one in the model picker → OpenRouter, or set "
-                "openrouter_api_key in ~/.config/quaero/config.toml (or OPENROUTER_API_KEY)."))
+                "openrouter_api_key in ~/.config/quaero.toml (or OPENROUTER_API_KEY)."))
         mid = self.model[3:]
         info = self.catalog.by_id.get(mid) if self.catalog else None
         enabled = self.enabled_tools() if (info or {}).get("tools") else []
@@ -813,7 +813,7 @@ class Quaero(Adw.Application):
         if not key:
             return self.finish_turn(error=(
                 "No Anthropic API key. Paste one in the model picker → Anthropic API, or set "
-                "anthropic_api_key in ~/.config/quaero/config.toml (or ANTHROPIC_API_KEY)."))
+                "anthropic_api_key in ~/.config/quaero.toml (or ANTHROPIC_API_KEY)."))
         mid = self.model[4:]
         info = (self.api_catalog.by_id.get(mid) if self.api_catalog else None) or {}
         enabled = self.enabled_tools()

@@ -61,13 +61,37 @@ def test_migrate_old_dirs(tmp_path, monkeypatch):
     kept = tmp_path / "state" / "quaero"
     kept.mkdir(parents=True)
     (tmp_path / "state" / "btw-llm").mkdir()
-    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config" / "quaero" / "config.toml")
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config" / "quaero.toml")
     monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache" / "quaero")
     monkeypatch.setattr(config, "STATE_PATH", kept / "state.json")
     config.migrate_old_dirs()
-    assert (tmp_path / "config" / "quaero" / "config.toml").read_text() == 'model = "opus"\n'
+    assert (tmp_path / "config" / "quaero.toml").read_text() == 'model = "opus"\n'
     assert not old.exists()
     assert (tmp_path / "state" / "btw-llm").exists()  # never overwrite an existing new folder
+
+
+def test_migrate_config_folder_to_file(tmp_path, monkeypatch):
+    new = tmp_path / "config" / "quaero.toml"
+    folder, older = tmp_path / "config" / "quaero", tmp_path / "config" / "btw-llm"
+    for d, model in ((folder, "opus"), (older, "haiku")):
+        d.mkdir(parents=True)
+        (d / "config.toml").write_text(f'model = "{model}"\n')
+    (folder / "config.toml").chmod(0o600)
+    monkeypatch.setattr(config, "CONFIG_PATH", new)
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache" / "quaero")
+    monkeypatch.setattr(config, "STATE_PATH", tmp_path / "state" / "quaero" / "state.json")
+    config.migrate_old_dirs()
+    assert new.read_text() == 'model = "opus"\n'  # the newer one wins
+    assert new.stat().st_mode & 0o777 == 0o600
+    assert not folder.exists()
+    assert (older / "config.toml").exists()
+
+    # an existing config is never overwritten
+    folder.mkdir()
+    (folder / "config.toml").write_text('model = "sonnet"\n')
+    config.migrate_old_dirs()
+    assert new.read_text() == 'model = "opus"\n'
+    assert (folder / "config.toml").exists()
 
 
 def test_write_config_value_keeps_the_rest(tmp_path, monkeypatch):
