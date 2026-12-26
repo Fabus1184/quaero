@@ -1,4 +1,4 @@
-# quaero config: ~/.config/quaero/config.toml
+# quaero config: ~/.config/quaero.toml
 # Changes apply the next time you open the window.
 
 # Default model: a Claude alias (haiku, sonnet, opus, fable) for your subscription,

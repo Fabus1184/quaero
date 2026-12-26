@@ -1,5 +1,6 @@
 """Paths, user configuration and persisted UI state."""
 
+import contextlib
 import json
 import os
 import re
@@ -12,15 +13,29 @@ from gi.repository import GLib
 from .openrouter import DEFAULT_SEARCH_PARAMS
 
 APP_ID = "io.github.Fabus1184.Quaero"
-CONFIG_PATH = Path(GLib.get_user_config_dir()) / "quaero" / "config.toml"
+CONFIG_PATH = Path(GLib.get_user_config_dir()) / "quaero.toml"
 CACHE_DIR = Path(GLib.get_user_cache_dir()) / "quaero"
 STATE_PATH = Path(GLib.get_user_state_dir()) / "quaero" / "state.json"
 OLD_NAME = "btw-llm"  # the app's name before 0.2
 
 
 def migrate_old_dirs():
-    """Move config, cache and state from the old btw-llm folders, once."""
-    for new in (CONFIG_PATH.parent, CACHE_DIR, STATE_PATH.parent):
+    """Move config, cache and state from where earlier versions kept them, once.
+
+    The config was <config dir>/quaero/config.toml before it became a single file, and
+    in the btw-llm folder before that. The newest one found is used.
+    """
+    for name in ("quaero", OLD_NAME):
+        old = CONFIG_PATH.parent / name / "config.toml"
+        if old.is_file() and not CONFIG_PATH.exists():
+            try:
+                old.rename(CONFIG_PATH)
+            except OSError as e:
+                print(f"quaero: couldn't move {old} to {CONFIG_PATH}: {e}", file=sys.stderr)
+                break  # don't fall back to an even older config
+            with contextlib.suppress(OSError):  # the user keeps other files there
+                old.parent.rmdir()
+    for new in (CACHE_DIR, STATE_PATH.parent):
         old = new.with_name(OLD_NAME)
         if old.is_dir() and not new.exists():
             try:
@@ -107,7 +122,7 @@ KEY_NAMES = ("anthropic_api_key", "openrouter_api_key", "tavily_api_key", "exa_a
 
 
 def write_config_value(name, value):
-    """Set `name = "value"` in config.toml, keeping everything else in the file as it is.
+    """Set `name = "value"` in the config file, keeping everything else in the file as it is.
 
     Replaces the first top-level line that sets `name`, else adds one before the first
     [table] (or at the end). The file stays readable only by the user, since it holds keys.

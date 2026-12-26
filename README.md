@@ -104,7 +104,7 @@ The command is then `~/.local/share/quaero/venv/bin/quaero`.
 
 quaero was called btw-llm before. Run `pipx uninstall btw-llm`, install as
 above and point your hotkey at `quaero`. Your config, keys and settings move
-from the `btw-llm` folders to `quaero` on first start.
+over from the `btw-llm` folders on first start.
 </details>
 
 ## ⌨️ Set up the hotkey
@@ -187,12 +187,13 @@ or Exa without a key turns search off rather than falling back to paid search.
 ## ⚙️ Configure
 
 Everything works without a config file. To change settings, copy
-[`config.example.toml`](config.example.toml) to `~/.config/quaero/config.toml`;
-it documents every option.
+[`config.example.toml`](config.example.toml) to `~/.config/quaero.toml`;
+it documents every option. A config from an earlier version, in
+`~/.config/quaero/config.toml`, is moved there on the next start.
 
 API keys live only in that file. Keys you paste in the app are written into it,
 and quaero keeps it readable only by you; if you add keys by hand, run
-`chmod 600 ~/.config/quaero/config.toml`. The environment variables
+`chmod 600 ~/.config/quaero.toml`. The environment variables
 `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` and `EXA_API_KEY`
 are a fallback when the file has no key.
 

@@ -1029,7 +1029,7 @@ function renderTabs() {
     box.append(k);
   }
 }
-// The key popup of the provider in view, opened by the key button or "Add key". Keys go to config.toml.
+// The key popup of the provider in view, opened by the key button or "Add key". Keys go to the config file.
 function renderKeyPop() {
   const pop = $("#keypop"), p = editingKey, s = providers[p] || {};
   pop.hidden = !p || p !== tab;
